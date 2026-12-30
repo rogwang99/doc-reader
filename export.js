@@ -1,5 +1,5 @@
 /* 匯出：區塊模型 → PDF / Word / HTML / Markdown。lang：both 對照、zh 中文、src 原文 */
-const layers = (b, lang) => !b.tr ? [[b.runs, 0]] : lang === 'zh' ? [[b.tr, 0]] : lang === 'src' ? [[b.runs, 0]] : [[b.tr, 0], [b.runs, 1]];
+const layers = (b, lang) => !b.tr ? [[b.runs, 0]] : lang === 'zh' ? [[b.tr, 0]] : lang === 'src' ? [[b.runs, 0]] : layers.zh ? [[b.runs, 0], [b.tr, 1]] : [[b.tr, 0], [b.runs, 1]];
 const gridW = rows => Math.max(...rows.map(r => r.reduce((n, c) => n + c.cs, 0)));
 
 let fontP;
@@ -115,7 +115,7 @@ function toHtml(doc, lang, main) {
   if (lang === 'zh') m.querySelectorAll('.has>.src').forEach(e => e.remove());
   if (lang === 'src') m.querySelectorAll('.tr').forEach(e => e.remove());
   const both = lang === 'both' && doc.done;
-  const js = `(()=>{const R=document.documentElement,B=document.body,$=i=>document.getElementById(i);let fs=18;const L=['both','zh','src'],N={both:'對照',zh:'中文',src:'原文'};
+  const js = `(()=>{const R=document.documentElement,B=document.body,$=i=>document.getElementById(i);let fs=18;const L=['both','zh','src'],N=${JSON.stringify(doc.dir === 'zh' ? { both: '對照', zh: '英文', src: '中文' } : { both: '對照', zh: '中文', src: '英文' })};
 const g=k=>{try{return localStorage.getItem(k)}catch(e){}},s=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const z=v=>{fs=Math.min(30,Math.max(14,v));R.style.setProperty('--fs',fs+'px');s('fs',fs)};z(+g('fs')||18);if(g('th'))R.dataset.theme=g('th');
 $('m').onclick=()=>z(fs-2);$('p').onclick=()=>z(fs+2);$('n').onclick=()=>{const d=getComputedStyle(R).colorScheme.includes('dark');R.dataset.theme=d?'light':'dark';s('th',R.dataset.theme)};

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>中英對照文件閱讀器</title>
-<meta name="claude:search" content="中英對照文件閱讀器：載入 Word、PDF、PowerPoint、Excel、圖片、電子書或 Google 文件，轉成好讀的網頁版面，英文內容可逐段翻成中文並列對照，再下載成 PDF、Word、HTML 或 Markdown。處理過的文件會存進文件庫，可搜尋、分類、置頂、備份。米色紙張底、深藍綠標題、底部工具列（目錄、字級、夜間、下載、語言）。也可稱為文件轉檔器、論文閱讀器、docx viewer、bilingual reader。">
+<meta name="claude:search" content="中英對照文件閱讀器：載入 Word、PDF、PowerPoint、Excel、圖片、電子書或 Google 文件，轉成好讀的網頁版面，英文可翻成中文、中文可翻成英文，逐段並列對照，再下載成 PDF、Word、HTML 或 Markdown。處理過的文件會存進文件庫，可搜尋、分類、置頂、備份。米色紙張底、深藍綠標題、底部工具列（目錄、字級、夜間、下載、語言）。也可稱為文件轉檔器、論文閱讀器、docx viewer、bilingual reader。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -32,9 +32,9 @@ button,input{font:inherit;color:inherit}
 #doc .sub{color:var(--soft)}
 #doc a{color:var(--teal)}
 .tr,.src{display:block}
-[data-lang=both] .has>.src{color:var(--soft);font-size:.9em;line-height:1.65;margin-top:.3em}
-[data-lang=both] h1.has>.src,[data-lang=both] h2.has>.src,[data-lang=both] h3.has>.src,[data-lang=both] h4.has>.src{font-size:.72em;font-weight:500}
-[data-lang=both] td.has>.src,[data-lang=both] th.has>.src{font-size:.88em}
+[data-lang=both] .has>.b{color:var(--soft);font-size:.9em;line-height:1.65;margin-top:.3em}
+[data-lang=both] h1.has>.b,[data-lang=both] h2.has>.b,[data-lang=both] h3.has>.b,[data-lang=both] h4.has>.b{font-size:.72em;font-weight:500}
+[data-lang=both] td.has>.b,[data-lang=both] th.has>.b{font-size:.88em}
 [data-lang=zh] .has>.src{display:none}
 [data-lang=src] .tr{display:none}
 #doc .li{display:grid;grid-template-columns:1.7em minmax(0,1fr);margin:0 0 .55em calc(var(--d)*1.5em)}
@@ -109,7 +109,7 @@ button,input{font:inherit;color:inherit}
 </style>
 <div id="home">
   <div class="hd"><h1>中英對照文件閱讀器</h1><button class="btn" id="inst" hidden>安裝成 App</button></div>
-  <p>載入文件，變成好讀的網頁。英文內容可以逐段翻成中文並列對照，看完再存成 PDF、Word 或 HTML。</p>
+  <p>載入文件，變成好讀的網頁。英文可以翻成中文，中文也可以翻成英文，逐段並列對照，看完再存成 PDF、Word 或 HTML。</p>
   <label id="drop" for="file">
     <div><strong>把文件拖到這裡</strong>Word、PDF、PowerPoint、Excel、圖片、EPUB、網頁、RTF、純文字都可以，一次可選多個<br><span class="pick">選擇檔案</span></div>
     <input id="file" type="file" multiple>
@@ -162,7 +162,7 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
 </style>
 <div id="view" hidden>
   <div id="asks"><div id="warn" hidden></div>
-  <div id="ask" hidden><div><b id="askt"></b><span id="askd"></span></div><button class="btn go" id="trgo">翻成中文對照</button></div></div>
+  <div id="ask" hidden><div><b id="askt"></b><span id="askd"></span></div><button class="btn go" id="trgo">翻成中文對照</button><button class="lnk" id="trsw" hidden></button></div></div>
   <main id="doc"></main>
 </div>
 <nav id="bar" aria-label="閱讀工具" hidden><div>
@@ -175,7 +175,7 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
   <div class="row"><button class="btn go">儲存</button><button type="button" class="btn" id="mdel">刪除文件</button></div></form>
 </dialog>
 <dialog id="ddl"><header><h2>下載</h2><button class="lnk" data-x>關閉</button></header>
-  <fieldset id="dlang"><legend>內容</legend><label><input type="radio" name="dl" value="both" checked>中英對照</label><label><input type="radio" name="dl" value="zh">只要中文</label><label><input type="radio" name="dl" value="src">只要原文</label></fieldset>
+  <fieldset id="dlang"><legend>內容</legend><label><input type="radio" name="dl" value="both" checked>中英對照</label><label><input type="radio" name="dl" value="zh"><span id="dlz">只要中文</span></label><label><input type="radio" name="dl" value="src"><span id="dls">只要英文</span></label></fieldset>
   <button class="fmt" data-f="pdf"><b>PDF</b><span>A4 重新排版，文字可選取、可搜尋</span></button>
   <button class="fmt" data-f="docx"><b>Word</b><span>可以繼續編輯的 .docx</span></button>
   <button class="fmt" data-f="html"><b>HTML</b><span>單一網頁檔，含目錄、字級、夜間、語言切換，可放上 GitHub Pages</span></button>
