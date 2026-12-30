@@ -564,12 +564,12 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     ed = o; const { u } = o, txt = textual(u), f = $('edf'); f.replaceChildren(); o.f = {};
     if (txt) for (const k of cur.dir === 'zh' ? ['src', 'tr'] : ['tr', 'src']) {
       const w = el('div'), b = el('b', '', FIELD[k]()), d = el('div', 'fld'); d.contentEditable = 'true'; d.setAttribute('role', 'textbox'); d.setAttribute('aria-multiline', 'true'); d.setAttribute('aria-label', FIELD[k]()); d.spellcheck = false;
-      spans(bare(k === 'src' ? u.runs : u.tr), d); d.onpaste = e => { e.preventDefault(); const im = [...e.clipboardData.files].filter(isImg); if (im.length) return insertImg(im); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
+      const rs = bare(k === 'src' ? u.runs : u.tr); if (u.t === 'li' && !o.cell && rs.length) { o.mk = u.mk === '•' ? '-' : u.mk; d.append(o.mk + ' '); } spans(rs, d); d.onpaste = e => { e.preventDefault(); const im = [...e.clipboardData.files].filter(isImg); if (im.length) return insertImg(im); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
       d.onfocus = () => o.last = k; d.oninput = live; w.append(b, d); f.append(w); o.f[k] = d;
     } else if (u.t === 'code') { const t = el('textarea', 'fld'); t.value = u.s; t.setAttribute('aria-label', '內容'); f.append(t); o.f.code = t; }
     $('edt').textContent = o.cell ? '編輯儲存格' : txt ? '編輯段落' : u.t === 'img' ? '圖片' : u.t === 'table' ? '表格' : u.t === 'hr' ? '分隔線' : '編輯內容';
     $('edk').hidden = !txt || !!o.cell; if (txt) $('edk').value = TYPE(u);
-    $('edh').textContent = txt ? (o.cell ? '可以用 **粗體**、*斜體* 等 Markdown 符號，也可以貼上圖片。' : '可以用 Markdown：# 標題、**粗體**、> 引用、- 清單、--- 分隔線，儲存後就會套用，也可以貼上圖片。') + '清空譯文會變回未翻譯。點別段會自動儲存。' + (keys ? o.cell ? '還沒點進文字框時按 Del，會清空這一格並移到下一格。' : '還沒點進文字框時按 Del，會刪除整段。' : '') : u.t === 'img' ? '調整會立刻顯示在文章裡。按「取消」會回到開啟這個面板之前的樣子。' + (keys ? '按 Del 可刪除圖片。' : '') : u.t === 'table' ? '目前選取的是整個表格。' + (keys ? '按 Del 會刪除整個表格。' : '') + '要改內容，請直接點儲存格。' : '';
+    $('edh').textContent = txt ? (o.cell ? '可以用 **粗體**、*斜體* 等 Markdown 符號，也可以貼上圖片。' : '可以用 Markdown：# 標題、**粗體**、> 引用、- 清單、--- 分隔線，儲存後就會套用，也可以貼上圖片。' + (u.t === 'li' ? '開頭的編號可以直接改；寫成「1\\.」或刪掉，就變回一般段落。' : '不想變成清單就寫「1\\.」。')) + '清空譯文會變回未翻譯。點別段會自動儲存。' + (keys ? o.cell ? '還沒點進文字框時按 Del，會清空這一格並移到下一格。' : '還沒點進文字框時按 Del，會刪除整段。' : '') : u.t === 'img' ? '調整會立刻顯示在文章裡。按「取消」會回到開啟這個面板之前的樣子。' + (keys ? '按 Del 可刪除圖片。' : '') : u.t === 'table' ? '目前選取的是整個表格。' + (keys ? '按 Del 會刪除整個表格。' : '') + '要改內容，請直接點儲存格。' : '';
     $('edsave').textContent = '儲存'; $('ednext').hidden = !txt && u.t !== 'code';
     ops(o); $('ed').hidden = false; $('edbar').hidden = true;
     const e = o.cell ? [...$('doc').querySelectorAll('td,th')].find(x => owner.get(x)?.cell === o.cell) : u.t === 'table' ? [...$('doc').querySelectorAll('table')].find(x => owner.get(x.querySelector('td,th'))?.table === u) : elOf(u);
@@ -613,7 +613,8 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   const real = b => b && b.t !== 'page';
   const before = (bs, i) => { while (--i >= 0) if (real(bs[i])) return bs[i]; return null; }, after = (bs, i) => { while (++i < bs.length) if (real(bs[i])) return bs[i]; return null; };
   // 打字時，文章裡那一段同步更新；按取消就畫回原樣
-  let liveT; const live = () => { clearTimeout(liveT); liveT = setTimeout(() => { if (!ed?.f?.src) return; const e = nodes.get(ed.u.id), md = (r, o) => { const m = typedMd(r, o, ed.cell); return m?.length === 1 && m[0].runs ? m[0].runs : r; }, tr = md(domRuns(ed.f.tr), ed.u.tr), runs = md(domRuns(ed.f.src), ed.u.runs); if (e?.isConnected) fill(e, { ...ed.u, runs: runs.length ? runs : tr, tr: runs.length && tr.length ? tr : null }); }, 80); };
+  const setMk = (e, k) => { const m = e.previousElementSibling; if (m?.matches('.mk')) m.textContent = /^[-*+]$/.test(k) ? '•' : k; };
+  let liveT; const live = () => { clearTimeout(liveT); liveT = setTimeout(() => { if (!ed?.f?.src) return; const e = nodes.get(ed.u.id), md = (r, o) => { const m = typedMd(r, o, ed.cell); return m?.length === 1 && m[0].runs ? m[0].runs : r; }, cut = r => ed.mk ? takeMk(r, ed.mk) : [null, r], [k1, r1] = cut(domRuns(ed.f.src)), [k2, r2] = cut(domRuns(ed.f.tr)), tr = md(r2, ed.u.tr), runs = md(r1, ed.u.runs); if (ed.mk && e?.isConnected) setMk(e, (r1.length ? k1 : k2) || ''); if (e?.isConnected) fill(e, { ...ed.u, runs: runs.length ? runs : tr, tr: runs.length && tr.length ? tr : null }); }, 80); };
   const same = (a, b) => JSON.stringify(bare(a)) === JSON.stringify(bare(b));
   // 把面板內容寫回區塊；有變動才留復原點。structural 表示後面還要改結構，先不重畫
   function commit(structural) {
@@ -621,11 +622,17 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     const { u, f, cell } = ed; let hit = false; const pre = () => { if (!hit && !structural) snap(); hit = true; };
     if (u.t === 'code') { if (f.code.value !== u.s) { pre(); u.s = f.code.value; } }
     else if (textual(u)) {
-      let src = domRuns(f.src), tr = domRuns(f.tr), kind = null; const t = $('edk').value, extra = [];
+      let src = domRuns(f.src), tr = domRuns(f.tr), kind = null, plainP = 0; const t = $('edk').value, extra = [], tr0 = tr;
+      let k1, k2; if (ed.mk) {           // 清單項目：開頭的編號也能改；拿掉或寫成 1\\. 就變回一般段落
+        [k1, src] = takeMk(src, ed.mk); [k2, tr] = takeMk(tr, ed.mk); let k = src.length || !tr.length ? k1 : k2; if (k1 === ed.mk && k2 && k2 !== ed.mk) k = k2;
+        if (!k) plainP = src.length || tr.length ? 1 : 0; else if (k !== ed.mk) { pre(); u.mk = /^[-*+•]$/.test(k) ? '•' : k; }
+      }
       // 這次輸入的 Markdown 符號：粗體等直接套用；標題、清單、分隔線等把這一段換成對應的內容
       const m1 = typedMd(src, u.runs, cell), m2 = typedMd(tr, u.tr, cell), one = m => m?.length === 1 && textual(m[0]);
+      if (ed.mk && !plainP && m1?.length > 1) { if (m1[0].t === 'p') Object.assign(m1[0], { t: 'li', d: u.d, mk: u.mk }); for (const x of m1.slice(1)) if (x.t === 'li') x.d = Math.min(4, x.d + (u.d || 0)); }
       if (one(m1)) { src = m1[0].runs; if (!m1[0].inline && !cell) kind = m1[0]; } else if (m1 && !cell && !structural) { kind = m1[0]; extra.push(...m1.slice(1)); if (textual(kind)) src = kind.runs; }
       if (one(m2)) { tr = m2[0].runs; if (!m2[0].inline && !cell && !kind) kind = m2[0]; }
+      if (plainP && !kind) { kind = { t: 'p', runs: src }; if (k2 && plain(src).startsWith(k2 + ' ')) tr = tr0; }
       if (kind && !textual(kind)) {
         pre(); for (const k of Object.keys(u)) delete u[k]; Object.assign(u, kind);
       } else if (kind) {
@@ -637,7 +644,11 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
       if (c1) { pre(); const n = x => cutRuns(x).pop()?.q; if (u.tr && n(src) !== n(u.runs)) u.tr = bare(u.tr); u.runs = src; }
       if (c2) { pre(); if (tr.length) u.tr = tr; else delete u.tr; }
       if (c1 || c2) u.en = u.tr ? 1 : needs(u); ed.stale = c1 && !c2 && !!u.tr;
-      if (!cell && !kind && t !== TYPE(u)) { pre(); retype(u, t); }
+      if (!cell && !kind && t !== TYPE(u)) {
+        pre(); const num = u.t === 'li' && /[^•]/.test(u.mk) && u.mk, m = t === 'li' && /^\d/.test(plain(u.runs)) ? takeMk(u.runs) : [null]; retype(u, t);
+        if (num) for (const k of ['runs', 'tr']) if (u[k]?.length) u[k] = tidy([{ s: num + ' ', ...(u[k][0].q != null ? { q: u[k][0].q } : {}) }, ...u[k]]);      // 清單改成其他類型時留住編號
+        if (m[0]) { u.mk = m[0]; u.runs = m[1]; if (u.tr) u.tr = takeMk(u.tr)[1]; }
+      }
       const none = !u.runs.length && !u.tr;
       if (cell) { if (ed.fresh && !none) { pre(); cell.blocks.push(u); ed.fresh = 0; } else if (none && cell.blocks.includes(u)) { pre(); cell.blocks.splice(cell.blocks.indexOf(u), 1); } }
       else if (none && !structural) { const p = locate(u); if (p) { pre(); p[0].splice(p[1], 1); } }
@@ -677,10 +688,10 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   function split() {
     const side = ed.last, fd = side && ed.f[side], s = getSelection();
     if (!fd || !s.rangeCount || !fd.contains(s.anchorNode)) return stat('請先在文字裡點一下，把游標放在要分段的地方');
-    const r = s.getRangeAt(0).cloneRange(); r.collapse(true); const m = document.createTextNode('\ue000'); r.insertNode(m); const at = plain(domRuns(fd)).indexOf('\ue000'); m.remove(); fd.normalize();
-    if (at <= 0 || at >= plain(domRuns(fd)).length) return stat('游標在段落的開頭或結尾，沒有可以分開的內容');
+    const r = s.getRangeAt(0).cloneRange(); r.collapse(true); const m = document.createTextNode('\ue000'); r.insertNode(m); const at = plain(domRuns(fd)).indexOf('\ue000'); m.remove(); fd.normalize(); const off = ed.mk ? takeMk(domRuns(fd), ed.mk)[2] : 0;
+    if (at <= off || at >= plain(domRuns(fd)).length) return stat('游標在段落的開頭或結尾，沒有可以分開的內容');
     restruct(u => {
-      const a = side === 'src' ? at : u.tr ? cutOther(u, 'tr', at) : 0, b = side === 'tr' ? at : u.tr ? cutOther(u, 'src', at) : 0, [s1, s2] = cutAt(u.runs, a), [t1, t2] = u.tr ? cutAt(u.tr, b) : [null, null], [bs, i] = locate(u);
+      const p = at - off, a = side === 'src' ? p : u.tr ? cutOther(u, 'tr', p) : 0, b = side === 'tr' ? p : u.tr ? cutOther(u, 'src', p) : 0, [s1, s2] = cutAt(u.runs, a), [t1, t2] = u.tr ? cutAt(u.tr, b) : [null, null], [bs, i] = locate(u);
       const n = { ...u, id: nextId(), runs: s2 }; delete n.title; if (u.title) Object.assign(n, { t: 'p' }); u.runs = s1;
       for (const [x, t] of [[u, t1], [n, t2]]) { if (t?.length) x.tr = t; else delete x.tr; if (!x.runs.length) { x.runs = x.tr || []; delete x.tr; } x.en = x.tr ? 1 : needs(x); }
       bs.splice(i + 1, 0, n); return n;
@@ -714,7 +725,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     }
   });
   $('bedit').onclick = () => B.dataset.edit ? endEdit() : startEdit();
-  $('edend').onclick = endEdit; $('edundo').onclick = undoLast; $('edx').onclick = () => { const { u, md } = ed; clearTimeout(liveT); if (!md && textual(u) && nodes.get(u.id)?.isConnected) fill(nodes.get(u.id), u); closeEd(); const x = sess.first; if (!x || md) return; const i = undo.indexOf(x); if (i >= 0) undo.length = i; [cur.blocks, cur.edited, cur.rev] = x; cur.rev = Date.now(); $('edundo').disabled = !undo.length; redraw(null); save(); stat('已取消，回到修改前的樣子'); };
+  $('edend').onclick = endEdit; $('edundo').onclick = undoLast; $('edx').onclick = () => { const { u, md } = ed; clearTimeout(liveT); if (!md && textual(u) && nodes.get(u.id)?.isConnected) { fill(nodes.get(u.id), u); if (u.t === 'li') setMk(nodes.get(u.id), u.mk); } closeEd(); const x = sess.first; if (!x || md) return; const i = undo.indexOf(x); if (i >= 0) undo.length = i; [cur.blocks, cur.edited, cur.rev] = x; cur.rev = Date.now(); $('edundo').disabled = !undo.length; redraw(null); save(); stat('已取消，回到修改前的樣子'); };
   $('edsave').onclick = () => { const o = ed; if (o.md) { if (o.table && o.box.value.trim() === o.md.trim()) { closeEd(); return stat('沒有變動'); } if (!applyMd()) return stat('還沒有可以插入的內容'); closeEd(); return stat(o.table ? '已儲存' : '已插入'); } stat(!commit() && !sess.first ? '沒有變動' : o.stale ? '已儲存。原文改了，記得看看譯文要不要一起改' : '已儲存'); closeEd(); };
   $('ednext').onclick = () => {
     const list = []; (function go(bs, c) { for (const b of bs) if (b.rows) b.rows.forEach(r => r.forEach(x => go(x.blocks, { cell: x, row: r, table: b }))); else if (b.runs || b.t === 'code') list.push({ ...c, u: b }); })(cur.blocks, {});

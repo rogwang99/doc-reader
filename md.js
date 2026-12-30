@@ -79,9 +79,15 @@ function fixAlign(bs) {
   return n;
 }
 
+/* 清單項目的編號或符號在文字框裡和文字放在一起：拆出開頭的標記，傳回 [標記, 其餘文字, 標記長度] */
+function takeMk(runs, mk) {
+  const s = plain(runs), m = mk && (s === mk || s.startsWith(mk + ' ')) ? [mk + (s === mk ? '' : ' '), mk] : /^(\d+[.)]|[-*+•])(?:\s+|$)/.exec(s);
+  return m ? [m[1], tidy(cutAt(runs, m[0].length)[1]), m[0].length] : [null, runs, 0];
+}
+
 /* 逐段編輯的文字框裡輸入的 Markdown。只看這次新打的符號，原文本來就有的（例如「1. 」開頭）不動 */
 const MDB = /^[ \t]*(#{1,6}[ \t]+(?=\S)|>[ \t]?(?=\S)|[-*+][ \t]+(?=\S)|\d+[.)][ \t]+(?=\S)|(?:-{3,}|\*{3,}|_{3,})[ \t]*$|\|.*\|[ \t]*$|```|<(?:p|div|center|h[1-6])\b[^<>]*>)/gm;
-const MDI = /\*\*[^*\s](?:[^*]*[^*\s])?\*\*|(?<![*\w])\*[^*\s](?:[^*\n]*[^*\s])?\*(?![*\w])|~~[^~\s][^~]*~~|<(u|sup|sub)>[^<]*<\/\1>|`[^`\n]+`|\[[^\[\]\n]+\]\((?:https?:|mailto:)[^)\s]+\)/g;
+const MDI = /\*\*[^*\s](?:[^*]*[^*\s])?\*\*|(?<![*\w])\*[^*\s](?:[^*\n]*[^*\s])?\*(?![*\w])|~~[^~\s][^~]*~~|<(u|sup|sub)>[^<]*<\/\1>|`[^`\n]+`|\[[^\[\]\n]+\]\((?:https?:|mailto:)[^)\s]+\)|\\[!-\/:-@\[-`{-~]/g;
 function typedMd(runs, old, cell) {      // cell：儲存格裡只處理粗體等文字格式
   const s = plain(runs), was = plain(old), marks = (x, re) => (x.match(re) || []).map(m => m.trim()), left = marks(was, MDB); let block = marks(s, MDB).some(m => { const i = left.indexOf(m); if (i < 0) return true; left.splice(i, 1); return false; }); const inl = marks(s, MDI).length > marks(was, MDI).length;
   if (cell) block = false; if (!block && !inl) return null;
