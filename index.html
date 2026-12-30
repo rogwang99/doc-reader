@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>中英對照文件閱讀器</title>
-<meta name="claude:search" content="中英對照文件閱讀器：載入 Word、PDF、PowerPoint、Excel、圖片、電子書或 Google 文件，轉成好讀的網頁版面，英文可翻成中文、中文可翻成英文，逐段並列對照，再下載成 PDF、Word、HTML 或 Markdown。處理過的文件會存進文件庫，可搜尋、分類、置頂，也能匯出到其他裝置再匯入。米色紙張底、深藍綠標題、底部工具列（目錄、字級、夜間、下載、語言）。也可稱為文件轉檔器、論文閱讀器、docx viewer、bilingual reader。">
+<meta name="claude:search" content="中英對照文件閱讀器：載入 Word、PDF、PowerPoint、Excel、圖片、電子書或 Google 文件，轉成好讀的網頁版面，英文可翻成中文、中文可翻成英文，逐段並列對照，再下載成 PDF、Word、HTML 或 Markdown。處理過的文件會存進文件庫，可搜尋、分類、置頂，也能匯出到其他裝置再匯入。首頁列出作者與版號。米色紙張底、深藍綠標題、底部工具列（目錄、字級、夜間、下載、語言）。也可稱為文件轉檔器、論文閱讀器、docx viewer、bilingual reader。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -81,6 +81,9 @@ button,input{font:inherit;color:inherit}
 #home{max-width:1040px;margin:0 auto;padding:clamp(24px,5vw,56px) 16px 60px}
 #home h1{font-size:clamp(32px,5vw,46px);line-height:1.15;margin:0 0 10px}
 #home .hd{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+.by{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;margin:0 0 10px;font-size:15px;color:var(--soft)}
+.by{gap:0 4px}.by>:not(:last-child)::after{content:"｜";margin-left:4px;color:var(--line)}#recent .hd{margin-bottom:12px}#recent .hd h2{margin:0}
+.by button{background:none;border:0;padding:0;min-height:44px;color:var(--teal);cursor:pointer}.by b{text-decoration:underline}
 #home>p{margin:0 0 28px;color:var(--soft);max-width:36em}
 #drop{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;background:var(--teal);color:var(--on);border-radius:18px;overflow:hidden;min-height:340px;cursor:pointer}
 #drop:focus-within,#drop.over{outline:4px solid var(--teal);outline-offset:4px}
@@ -111,6 +114,7 @@ button,input{font:inherit;color:inherit}
 </style>
 <div id="home">
   <div class="hd"><h1>中英對照文件閱讀器</h1><button class="btn" id="inst" hidden>安裝成 App</button></div>
+  <div class="by"><span>作者：王永珍</span><span>學校：中央大學</span><span>學號：115453011</span><button id="ver">版本：<b id="vern"></b></button></div>
   <p>載入文件，變成好讀的網頁。英文可以翻成中文，中文也可以翻成英文，逐段並列對照，看完再存成 PDF、Word 或 HTML。</p>
   <label id="drop" for="file">
     <div><strong><span class="fine">把文件拖到這裡</span><span class="touch">開啟一份文件</span></strong>Word、PDF、PowerPoint、Excel、圖片、EPUB、網頁、RTF、純文字都可以，一次可選多個。從電腦匯出的對照檔也在這裡開<br><span class="pick">選擇檔案</span></div>
@@ -124,14 +128,17 @@ button,input{font:inherit;color:inherit}
         <g stroke-width="8" stroke="#0b4f6c"><path d="M228 180h136M228 246h136M228 312h136"/></g><g stroke-width="5" stroke="#b9b19d"><path d="M228 200h136M228 214h92M228 266h136M228 280h110M228 332h136"/></g></g>
     </svg>
   </label>
-  <section id="recent" hidden>
-    <h2>我的文件</h2>
+  <section id="recent">
+    <div class="hd"><h2>我的文件</h2><button class="btn" id="lrest">匯入對照檔</button></div>
+    <p class="note" id="lempty">這台裝置還沒有文件。用上面的「選擇檔案」開新文件，或按「匯入對照檔」開啟從其他裝置匯出的檔案，譯文會一起帶過來。</p>
+    <div id="lfull" hidden>
     <div class="row"><input id="lq" type="search" aria-label="搜尋文件" placeholder="搜尋標題、檔名或分類"><select id="lsort" aria-label="排序"><option value="time">最近開啟</option><option value="added">最近加入</option><option value="title">標題</option></select></div>
     <div id="cats" class="cats" hidden></div>
     <div class="items" id="rlist"></div>
     <p class="note" id="lnone" hidden>沒有符合的文件。</p>
     <p class="note" id="lsum"></p>
-    <button class="lnk" id="lback">匯出全部</button><button class="lnk" id="lrest">匯入</button>
+    <button class="lnk" id="lback">匯出全部</button>
+    </div>
   </section>
   <section id="drive">
     <h2>從 Google 雲端硬碟開啟</h2>
@@ -172,6 +179,7 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
 </div></nav>
 <div id="stat" role="status" hidden><span id="stt"></span><button id="stb" hidden></button><i id="sti"></i></div>
 <dialog id="dtoc"><header><h2>目錄</h2><button class="lnk" data-x>關閉</button></header><div class="tl" id="dtl"></div></dialog>
+<dialog id="dver"><header><h2>版本紀錄</h2><button class="lnk" data-x>關閉</button></header><div id="dvl"></div></dialog>
 <dialog id="dman"><header><h2>管理文件</h2><button class="lnk" data-x>關閉</button></header>
   <form id="mform"><label>標題<input id="mt"></label><label>分類<input id="mc" list="catl" placeholder="例如：論文、工作、課程"></label><datalist id="catl"></datalist><p class="note" id="mi"></p>
   <div class="row"><button class="btn go">儲存</button><button type="button" class="btn" id="mdel">刪除文件</button></div></form>
@@ -185,6 +193,7 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
   <button class="fmt" data-f="pack"><b>對照檔</b><span>傳到手機或其他電腦，在這個閱讀器匯入，譯文和原始檔都會帶過去</span></button>
   <button class="fmt" data-f="orig" id="forig"><b>原始檔</b><span id="origd"></span></button>
 </dialog>
+<script src="version.js"></script>
 <script src="convert.js"></script>
 <script src="formats.js"></script>
 <script src="export.js"></script>

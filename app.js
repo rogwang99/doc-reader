@@ -54,7 +54,7 @@
   const mb = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
   async function recents() { metas = (await store('meta', 'getAll')) || []; drawLib(); }
   function drawLib() {
-    $('recent').hidden = !metas.length; if (!metas.length) return;
+    $('lfull').hidden = !metas.length; $('lempty').hidden = !!metas.length; if (!metas.length) return $('rlist').replaceChildren();
     const cats = [...new Set(metas.map(m => m.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant')); if (catNow && !cats.includes(catNow)) catNow = '';
     $('cats').hidden = !cats.length;
     $('cats').replaceChildren(...['', ...cats].map(c => { const b = el('button', '', c || '全部'); b.setAttribute('aria-pressed', c === catNow); b.onclick = () => { catNow = c; drawLib(); }; return b; }));
@@ -212,7 +212,7 @@
     const [n, k] = count(cur.blocks), need = n - k && (k || english(cur.blocks)), chars = [...units(cur.blocks)].reduce((a, u) => a + (u.en && !u.tr ? plain(u.runs).length : 0), 0);
     $('ask').hidden = !need || !!run; if (!need) return;
     $('askt').textContent = k ? `還有 ${n - k} 段未翻譯` : Z ? `這是中文文件，共 ${n} 段可翻成英文` : `這是英文文件，共 ${n} 段可翻成中文`;
-    $('askd').textContent = !sample && local?.[cur.dir] ? '由瀏覽器內建的翻譯處理，免費，內容不會離開這台裝置，但譯文比 Claude 粗略。第一次使用會先下載語言包。參考文獻條目保留原文。' : sample ? `由 Claude 逐段翻譯，約 ${(Math.ceil(chars / (Z ? 10 : 60)) * 10).toLocaleString()} 個${Z ? '中' : '英'}文字，會用到你的 Claude 用量。參考文獻條目保留原文。` : '這個瀏覽器沒有內建翻譯。請在電腦版 Chrome 或 Edge 翻好，按「下載 → 對照檔」匯出，再到這裡用「匯入」開啟，譯文會一起帶過來。';
+    $('askd').textContent = !sample && local?.[cur.dir] ? '由瀏覽器內建的翻譯處理，免費，內容不會離開這台裝置，但譯文比 Claude 粗略。第一次使用會先下載語言包。參考文獻條目保留原文。' : sample ? `由 Claude 逐段翻譯，約 ${(Math.ceil(chars / (Z ? 10 : 60)) * 10).toLocaleString()} 個${Z ? '中' : '英'}文字，會用到你的 Claude 用量。參考文獻條目保留原文。` : '這個瀏覽器沒有內建翻譯。請在電腦版 Chrome 或 Edge 翻好，按「下載 → 對照檔」匯出，再到首頁按「匯入對照檔」開啟，譯文會一起帶過來。';
     $('trgo').hidden = !sample && !local?.[cur.dir]; $('trgo').textContent = k ? '繼續翻譯' : Z ? '翻成英文對照' : '翻成中文對照';
     if (!k && share(cur.blocks, Z ? isEn : isZh) > .1) { $('trsw').hidden = false; $('trsw').textContent = Z ? '改翻英文段落' : '改翻中文段落'; $('trsw').onclick = () => { setDir(cur, Z ? 'en' : 'zh'); show(cur); }; }
   }
@@ -447,6 +447,13 @@ ${left.map(u => `@@${u.id}@@ ${enc(u.runs)}`).join('\n\n')}`;
       else if (f === 'html') { drawToc(); await deliver(nm + '.html', toHtml(d, lang, $('doc'))); }
       else await deliver(nm + '.md', toMd(d, lang));
     } catch (e) { fail(e); } finally { busy = 0; }
+  };
+
+  /* ---------- 版本 ---------- */
+  $('vern').textContent = VERSION;
+  $('ver').onclick = () => {
+    $('dvl').replaceChildren(...CHANGES.flatMap(([v, d, list]) => { const h = el('h3', '', v), u = el('ul'); h.append(el('small', 'note', '　' + d)); u.append(...list.map(s => el('li', '', s))); return [h, u]; }));
+    $('dver').showModal();
   };
 
   /* ---------- 安裝成 App ---------- */

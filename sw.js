@@ -1,6 +1,6 @@
 /* 離線快取：核心檔案安裝時就存，字型與轉檔元件在背景補齊 */
-const V = 'reader-74a3ff55', L = 'reader-lib-1';      // 改程式換 V；換字型或元件才需要換 L
-const CORE = ['./', 'index.html', 'app.js', 'convert.js', 'formats.js', 'export.js', 'manifest.webmanifest', 'icon-192.png'];
+const V = 'reader-0.6.3-ff85909f', L = 'reader-lib-1';      // 改程式換 V；換字型或元件才需要換 L
+const CORE = ['./', 'index.html', 'version.js', 'app.js', 'convert.js', 'formats.js', 'export.js', 'manifest.webmanifest', 'icon-192.png'];
 const MORE = ['pdf.worker.js', 'cmaps.json', 'noto-tc-r.1.bin', 'noto-tc-r.2.bin', 'noto-tc-b.1.bin', 'noto-tc-b.2.bin', 'mammoth.browser.min.js', 'pdf.min.js', 'pdfmake.min.js', 'index.umd.js', 'jszip.min.js', 'xlsx.full.min.js', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => {
