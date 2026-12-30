@@ -140,7 +140,9 @@ async function fromHtml(html) {
   return { blocks, lostImg };
 }
 
-const NUM = /^(第\s*[一二三四五六七八九十\d]+\s*[章節篇部]|[壹貳參肆伍陸柒捌玖拾]+、|[一二三四五六七八九十]+、|[（(][一二三四五六七八九十]+[)）]|\d+(\.\d+)*[.、]?\s|(abstract|introduction|references|conclusions?|acknowledge?ments?|appendix)\b)/i;
+// 章節編號：1、2.3、10.1.2；「116 年度」「2024 年報」這類開頭不算
+const SEC = /^(\d{1,2}(?:\.\d{1,2})*)(?:[.、]\s*|\s+)(?!\s*(?:年|月|日|學年|週|屆|級|%))/;
+const NUM = /^(第\s*[一二三四五六七八九十\d]+\s*[章節篇部]|[壹貳參肆伍陸柒捌玖拾]+、|[一二三四五六七八九十]+、|[（(][一二三四五六七八九十]+[)）]|\d{1,2}(\.\d{1,2})*[.、]?\s+(?!年|月|日|學年|週|屆|級)|(abstract|introduction|references|conclusions?|acknowledge?ments?|appendix)\b)/i;
 function promote(blocks) {           // 沒套用標題樣式的文件：用粗體與編號推測標題
   if (blocks.filter(b => b.t === 'h').length >= 2) return;
   for (const b of blocks) {
@@ -150,7 +152,7 @@ function promote(blocks) {           // 沒套用標題樣式的文件：用粗�
     const bold = b.runs.every(r => r.b || !r.s.trim());
     if (!bold) continue;
     b.t = 'h';
-    const m = /^(\d+(?:\.\d+)*)/.exec(s);
+    const m = SEC.exec(s);
     b.l = m ? m[1].split('.').length + 1 : /^[（(]/.test(s) ? 4 : NUM.test(s) ? 2 : 3;
     b.runs = b.runs.map(r => ({ ...r, b: 0 }));
   }
@@ -360,7 +362,7 @@ async function readPdf(buf, tick) {
     const r = tidy(para.runs); let s = plain(r); const p = para; para = null;
     if (!s.trim()) return;
     if (p.head) {
-      const m = /^(\d+(?:\.\d+)*)\.?\s/.exec(s);
+      const m = SEC.exec(s);
       out.push({ t: 'h', l: m ? m[1].split('.').length + 1 : 0, sz: p.size, runs: r.map(x => ({ ...x, b: 0 })), pn: p.pn });
       return;
     }
@@ -419,14 +421,14 @@ async function readPdf(buf, tick) {
       if (here.length) { flush(); for (const c of here) { c.done = 1; out.push(await crop(c)); } prev = null; }
       const skip = cut.find(c => i >= c.a && i <= c.b); if (skip) { i = skip.b; continue; }
       const l = ls[i]; if (!l) break;
-      const c = cols[l.col], numbered = /^(\d+(\.\d+)*\.?|[IVX]+\.|[A-H]\.)\s+\S/.test(l.text);
+      const c = cols[l.col], numbered = SEC.test(l.text) || /^([IVX]+\.|[A-H]\.)\s+\S/.test(l.text);
       const head = l.text.length < 200 && /\p{L}{2}/u.test(l.text) && !capRe.test(l.text) && !/^table\s*\d/i.test(l.text) &&
         (l.size > body * 1.13 || (l.bold && l.size > body * .94 && l.text.length < 110 && !/[.;,]$/.test(l.text) && (numbered || l.x1 < c.x1 - body * 2)) || /^(abstract|references|bibliography|acknowledg(e)?ments?|摘要|參考文獻)$/i.test(l.text));
       const p = para, dy = prev ? l.y - prev.y : 0;
       let brk = !p || p.head !== head || Math.abs(p.size - l.size) > body * .12;
       if (!brk && prev && prev.col === l.col) {
         const full = prev.x1 > c.x1 - body * 2.2, end = /[.。!?！？:：」”"]$/.test(prev.text);
-        brk = head ? dy > l.size * 1.9 || numbered : dy > lead * 1.45 || dy < 0 || (l.x0 > c.x0 + body * .7 && prev.x0 < c.x0 + body * .5 && (end || !full)) || (!full && end) ||
+        brk = head ? dy > l.size * 1.9 || numbered || (Math.abs(l.x0 - prev.x0) < 3 && pg.W * .85 - prev.x1 > l.size * 5 && /[：:]/.test(l.text)) : dy > lead * 1.45 || dy < 0 || (l.x0 > c.x0 + body * .7 && prev.x0 < c.x0 + body * .5 && (end || !full)) || (!full && end) ||
           /^([•●○▪■◦‣·∙\uf0b7\uf0a7]|[-–]\s|\[\d+\]|\(\d+\)\s)/.test(l.text) || (capRe.test(l.text) && end);
       } else if (!brk) {             // 跨欄、跨頁：句子沒結束才接續
         const near = prev && dy > 0 && dy < l.size * 1.9 && (!prev.col || !l.col);

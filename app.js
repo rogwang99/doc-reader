@@ -120,12 +120,41 @@
     const d = await store('docs', 'get', id); if (!d) return stat('找不到這份文件的內容，請重新載入檔案');
     show(d); const m = await store('meta', 'get', id); if (m) store('meta', 'put', { ...m, time: Date.now() });
   }
+  const fileBase = n => n.replace(/\.\w+$/, ''), inside = d => {
+    const t = d?.blocks.find(b => b.title); if (t) return norm(plain(t.runs)).slice(0, 150);
+    let s = '', l = null;              // 沒有標題樣式：把開頭連續的同級標題接起來（常見於分成幾行的封面標題）
+    for (const b of (d?.blocks || []).filter(b => b.t !== 'page' && b.t !== 'img')) { const x = norm(plain(b.runs)); if (b.t !== 'h' || (l && b.l !== l) || SEC.test(x) || s.length + x.length > 100) break; l = b.l; s += (s && !(CJK.test(s.slice(-1)) && CJK.test(x[0])) ? ' ' : '') + x; }
+    return s;
+  };
+  async function rename(id, title, cat) {
+    const m = await store('meta', 'get', id); if (!m) return; const t = norm(title) || m.title;
+    if (t !== m.title) { const d = await store('docs', 'get', id); if (d) { d.title = d.base = t; await store('docs', 'put', d); } }
+    await store('meta', 'put', { ...m, title: t, ...(cat != null ? { cat: cat.trim() } : {}) });
+    if (cur?.id === id && cur.title !== t) { cur.title = cur.base = t; show(cur); }
+  }
+  // 建議名稱：檔名、文件內抓到的標題，按一下就填入
+  function suggest(box, input, list) {
+    const seen = new Set(); box.replaceChildren(...list.filter(([, s]) => s && !seen.has(s) && seen.add(s)).map(([k, s]) => { const b = el('button'); b.type = 'button'; b.append(el('small', '', k), s); b.onclick = () => { input.value = s; input.focus(); }; return b; }));
+    if (seen.size < 2 && seen.has(input.value)) box.replaceChildren();
+  }
+  async function askNames(ids) {     // 第一次加入後，請使用者確認名稱
+    const rows = [];
+    for (const id of ids) {
+      const d = await store('docs', 'get', id); if (!d) continue;
+      const l = el('label', '', ids.length > 1 ? `文件 ${rows.length + 1}` : '文件名稱'), i = el('input'), g = el('div', 'sug'); i.id = 'n' + rows.length; i.value = d.title; i.autocomplete = 'off'; l.append(i);
+      suggest(g, i, [['檔名', d.title], ['文件內的標題', inside(d)]]); rows.push({ id, i, was: d.title, l, g });
+    }
+    if (!rows.length || $('dname').open) return;
+    metas = (await store('meta', 'getAll')) || []; $('catl').replaceChildren(...[...new Set(metas.map(m => m.cat).filter(Boolean))].map(c => { const o = el('option'); o.value = c; return o; }));
+    $('nlist').replaceChildren(...rows.flatMap(r => [r.l, r.g])); $('ncat').value = '';
+    $('nform').onsubmit = async e => { e.preventDefault(); $('dname').close(); const c = $('ncat').value.trim(); for (const r of rows) await rename(r.id, r.i.value, c || null); if (!cur) recents(); };
+    $('dname').showModal(); rows[0].i.select();
+  }
   function manage(m) {
+    $('msug').replaceChildren(); store('docs', 'get', m.id).then(d => suggest($('msug'), $('mt'), [['檔名', fileBase(m.name)], ['文件內的標題', inside(d)]]));
     $('mt').value = m.title; $('mc').value = m.cat || ''; $('mi').textContent = `${m.name}　加入於 ${new Date(m.added).toLocaleDateString('zh-TW')}`;
     $('mform').onsubmit = async e => {
-      e.preventDefault(); const t = $('mt').value.trim() || m.title, d = t !== m.title && await store('docs', 'get', m.id);
-      if (d) { d.title = d.base = t; await store('docs', 'put', d); }
-      await store('meta', 'put', { ...m, title: t, cat: $('mc').value.trim() }); $('dman').close(); recents();
+      e.preventDefault(); await rename(m.id, $('mt').value, $('mc').value); $('dman').close(); recents();
     };
     $('mdel').onclick = async () => {
       const d = await store('docs', 'get', m.id); await store('docs', 'delete', m.id); await store('meta', 'delete', m.id); ls.set('view:' + m.id, ''); $('dman').close(); recents();
@@ -192,11 +221,13 @@
   }
   const nodes = new Map();
   const reg = (e, u) => { nodes.set(u.id, e); return fill(e, u); };
+  const norm = s => (s || '').replace(/\s+/g, ' ').trim();
+  const isTop = b => b.title && norm(plain(b.runs)) === norm(cur.title);
   function build(bs, out, cell) {
     let list = null;
     for (const b of bs) {
       if (b.t !== 'li') list = null;
-      if (b.t === 'h') { const h = reg(el(cell ? 'p' : b.title ? 'h1' : 'h' + Math.min(5, Math.max(2, b.l))), b); if (!cell) h.id = 's' + b.id; out.append(h); }
+      if (b.t === 'h') { const h = reg(el(cell ? 'p' : isTop(b) ? 'h1' : 'h' + Math.min(5, Math.max(2, b.l))), b); if (!cell) h.id = 's' + b.id; out.append(h); }
       else if (b.t === 'p') out.append(reg(el('p', b.k || ''), b));
       else if (b.t === 'q') { const q = el('blockquote'); q.append(reg(el('p'), b)); out.append(q); }
       else if (b.t === 'li') { if (!list) { list = el('div', 'list'); list.setAttribute('role', 'list'); out.append(list); } const l = el('div', 'li'); l.setAttribute('role', 'listitem'); l.style.setProperty('--d', b.d); l.append(el('span', 'mk', b.mk), reg(el('div'), b)); list.append(l); }
@@ -220,7 +251,7 @@
     } catch (e) { fail(e); } finally { x.disabled = false; }
   }
   function toc() {
-    const hs = cur.blocks.filter(b => b.t === 'h' && !b.title), min = Math.min(...hs.map(h => h.l));
+    const hs = cur.blocks.filter(b => b.t === 'h' && !isTop(b)), min = Math.min(...hs.map(h => h.l));
     return hs.map(h => {
       const a = el('a', h.l === min ? 'top' : ''); a.href = '#s' + h.id; a.style.setProperty('--d', Math.min(3, h.l - min));
       fill(a, h); a.querySelectorAll('a').forEach(x => x.replaceWith(x.textContent));
@@ -233,11 +264,11 @@
     if (cur !== d) stopTr(); cur = d; nodes.clear(); ls.set('last', d.id); if (location.hash !== '#read') location.hash = 'read';
     if (!d.dir) { if (count(d.blocks)[1]) d.dir = 'en'; else setDir(d); }
     const doc = $('doc'); doc.replaceChildren();
-    const ti = d.blocks.findIndex(b => b.title), head = document.createDocumentFragment(), rest = [...d.blocks];
+    const ti = d.blocks.findIndex(isTop), head = document.createDocumentFragment(), rest = [...d.blocks];
     if (ti >= 0 && ti < 6) { build([rest[ti]], head); rest.splice(ti, 1); } else head.append(el('h1', '', d.title));
     head.append(el('p', 'meta', `來源：${d.kind}　${d.name}`));
     doc.append(head);
-    if (d.blocks.filter(b => b.t === 'h' && !b.title).length > 1) { const t = el('details', 'toc'); t.append(el('summary', '', '目錄'), el('div', 'tl')); doc.append(t); drawToc(); }
+    if (d.blocks.filter(b => b.t === 'h' && !isTop(b)).length > 1) { const t = el('details', 'toc'); t.append(el('summary', '', '目錄'), el('div', 'tl')); doc.append(t); drawToc(); }
     build(rest, doc);
     $('home').hidden = true; $('view').hidden = $('bar').hidden = false;
     $('warn').hidden = !d.warn; $('warn').textContent = d.warn || '';
@@ -384,7 +415,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     try {
       tick('讀取檔案', .05);
       const buf = await blob.arrayBuffer();
-      if (new TextDecoder().decode(buf.slice(0, 20)).startsWith('{"docReaderBackup"')) { tick('匯入文件和譯文', .3); await restore(new TextDecoder().decode(buf), quiet); return 1; }
+      if (new TextDecoder().decode(buf.slice(0, 20)).startsWith('{"docReaderBackup"')) { tick('匯入文件和譯文', .3); await restore(new TextDecoder().decode(buf), !!quiet); return 1; }
       let id; try { id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join(''); } catch { id = name + buf.byteLength; }
       if (await store('meta', 'get', id)) { if (quiet) return 1; await openDoc(id); if (cur?.id === id) { stat('文件庫裡已經有這份，直接開啟上次的結果'); return 1; } }
       tick('轉換內容', .4);
@@ -393,16 +424,16 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
       setDir(r); const dir = r.dir;
       const t = r.blocks.find(b => b.title), base = title || name.replace(/\.\w+$/, '');
       if (!t) { const hs = r.blocks.filter(b => b.t === 'h' && b.l === 1), i = r.blocks.findIndex(b => b.t !== 'page'); if (hs.length === 1 && r.blocks.indexOf(hs[0]) <= i + 2) hs[0].title = 1; }
-      const tt = r.blocks.find(b => b.title);
-      const d = { id, dir, ver: VER, name, base, kind, scan: r.scan || 0, title: tt ? plain(tt.runs).replace(/\s+/g, ' ') : base, blob: new Blob([buf]), blocks: r.blocks, warn: r.warn, pdf: r.pdf };
-      if (quiet) { d.pdf = null; return await save(d); }
-      show(d); stat(''); save(); return 1;
+      const d = { id, dir, ver: VER, name, base, kind, scan: r.scan || 0, title: base, blob: new Blob([buf]), blocks: r.blocks, warn: r.warn, pdf: r.pdf };
+      if (quiet) { d.pdf = null; const ok = await save(d); if (ok) quiet.push(d.id); return ok; }
+      show(d); stat(''); await save(); askNames([id]); return 1;
     } catch (e) { if (quiet) { console.error(e); return 0; } fail(e); } finally { busy = 0; }
   }
   async function loadMany(fs) {
     if (fs.length === 1) return load(fs[0].name, fs[0]); if (!fs.length || busy) return;
-    if (cur) $('bopen').click(); const bad = [];
-    for (const f of fs) { if (!await load(f.name, f, undefined, undefined, 1)) bad.push(f.name); await recents(); }
+    if (cur) $('bopen').click(); const bad = [], added = [];
+    for (const f of fs) { if (!await load(f.name, f, undefined, undefined, added)) bad.push(f.name); await recents(); }
+    if (added.length) askNames(added);
     stat(bad.length ? `已加入 ${fs.length - bad.length} 份，無法讀取：${bad.join('、')}` : `已加入 ${fs.length} 份文件`, null, '知道了', () => stat(''));
   }
   $('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; loadMany(f); };
