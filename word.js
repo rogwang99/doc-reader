@@ -55,16 +55,16 @@ function wordBook(root, { get, set, blocked }) {
       if (e.more.length) { out.push(el('h4', '', '例句')); out.push(...e.more.map(x => mark(x, [e.w, raw]))); }
       if (e.base && e.base !== e.w) { const b = el('button', 'lnk', `也查原形 ${e.base}`); b.onclick = () => show(e.base, e.base, sent); out.push(b); }
     }
-    if (sent) { out.push(el('h4', '', '這份文件裡的句子')); const p = el('p', 'ex'); p.append(sent[0], el('b', '', sent[1]), sent[2]); out.push(p); }
+    if (sent) { const h = el('h4', '', '這份文件裡的句子'); if (speech.ok) { const b = el('button', 'say', '朗讀這句'); b.onclick = () => speech.busy === 'sent' ? speech.stop() : speech.say(sent.join(''), 'sent'); h.append(b); } out.push(h); const p = el('p', 'ex'); p.append(sent[0], el('b', '', sent[1]), sent[2]); out.push(p); }
     $('wb').replaceChildren(...out); $('wz').hidden = !e?.zh.length; $('wz').textContent = zh ? '隱藏中文解釋' : '顯示中文解釋'; $('wz').setAttribute('aria-pressed', zh);
   }
   async function show(text, part, sent) {
-    const me = ++run; set('wtip', '1'); $('wd').hidden = false; $('wz').hidden = true; $('ww').textContent = text; $('wp').textContent = ''; const slow = setTimeout(() => { if (me === run) $('wb').replaceChildren(el('p', 'fr', '第一次使用，正在載入字典…')); }, 150);
+    const me = ++run; set('wtip', '1'); if ($('stt').textContent.startsWith('小提示')) $('stb').click(); $('wd').hidden = false; $('wz').hidden = true; $('ww').textContent = text; $('wp').textContent = ''; const slow = setTimeout(() => { if (me === run) $('wb').replaceChildren(el('p', 'fr', '第一次使用，正在載入字典…')); }, 150);
     try { const D = await loadDict(); if (me !== run) return; cur = { e: lookup(D, text) || (part !== text ? lookup(D, part) : null), raw: text, sent }; draw(); } catch (e) { if (me === run) { cur = null; $('wb').replaceChildren(el('p', '', e.message)); } } finally { clearTimeout(slow); }
     $('wb').scrollTop = 0; keep();
   }
   $('wz').onclick = () => { zh = !zh; set('wzh', zh ? '1' : '0'); if (cur) { const y = $('wb').scrollTop; draw($('wb').querySelectorAll('li').length > 4); $('wb').scrollTop = zh ? 0 : y; keep(); } };
-  $('wx').onclick = close; document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('wd').hidden) close(); });
+  $('wx').onclick = () => { getSelection().removeAllRanges(); close(); }; document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('wd').hidden) close(); });
   let t0 = 0, x0 = 0, y0 = 0;          // 手機沒有可靠的雙擊事件，用兩次點擊的時間和距離判斷
   const tap = e => {
     const now = e.timeStamp, near = Math.hypot(e.clientX - x0, e.clientY - y0) < 24, two = near && (e.detail === 2 || now - t0 < 420); t0 = two ? 0 : now; x0 = e.clientX; y0 = e.clientY;

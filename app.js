@@ -279,7 +279,7 @@
   }
   function drawToc() { const box = $('doc').querySelector('.toc .tl'); if (box) box.replaceChildren(...toc()); }
   function show(d, stay) {
-    if (!stay) { endEdit(); endMd(); closeWord(); if (!ls.get('wtip') && [...units(d.blocks)].some(u => /[a-z]{3,} [a-z]{3,}/i.test(plain(u.runs)))) setTimeout(() => { if (cur === d && !ls.get('wtip') && $('stat').hidden && !$('dname').open) { ls.set('wtip', '1'); stat('小提示：連點兩下英文單字，可以看解釋和例句', null, '知道了', () => stat('')); } }, 2500); }
+    if (!stay) { endEdit(); endMd(); closeWord(); reader.close(); if (!ls.get('wtip') && [...units(d.blocks)].some(u => /[a-z]{3,} [a-z]{3,}/i.test(plain(u.runs)))) setTimeout(() => { if (cur === d && !ls.get('wtip') && $('stat').hidden && !$('dname').open) { ls.set('wtip', '1'); stat('小提示：連點兩下英文單字，可以看解釋和例句', null, '知道了', () => stat('')); } }, 2500); }
     if (cur !== d) stopTr(); cur = d; nodes.clear(); ls.set('last', d.id); if (location.hash !== '#read') location.hash = 'read';
     if (!d.dir) { if (count(d.blocks)[1]) d.dir = 'en'; else setDir(d); }
     const doc = $('doc'); doc.replaceChildren();
@@ -309,7 +309,7 @@
     $('blang').setAttribute('aria-label', '語言與排列，目前：' + $('lm').querySelector(`[data-v=${view}]`).textContent);
     for (const b of $('lm').children) b.setAttribute('aria-pressed', b.dataset.v === view);
   }
-  const unmark = pairing($('doc')), closeWord = wordBook($('doc'), { get: ls.get, set: ls.set, blocked: () => B.dataset.edit || B.dataset.md });
+  const unmark = pairing($('doc')), closeWord = wordBook($('doc'), { get: ls.get, set: ls.set, blocked: () => B.dataset.edit || B.dataset.md }), reader = readBar($('doc'), { get: ls.get, set: ls.set, blocked: () => B.dataset.edit || B.dataset.md, note: t => { stat(t, null, '知道了', () => stat('')); } });
   function askBar() {
     $('trgo').onclick = translate; $('trsw').hidden = true; const Z = cur.dir === 'zh';
     if (cur.scan) {
@@ -543,7 +543,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   function locate(u, bs = cur.blocks) { const i = bs.indexOf(u); if (i >= 0) return [bs, i]; for (const b of bs) if (b.rows) for (const r of b.rows) for (const c of r) { const x = locate(u, c.blocks); if (x) return x; } return null; }
   const nextId = () => { let m = 0; for (const u of units(cur.blocks)) m = Math.max(m, u.id || 0); return m + 1; };
   const needs = u => (cur.dir === 'zh' ? isZh : isEn)(plain(u.runs)) ? 1 : 0;
-  function startEdit() { closeWord();
+  function startEdit() { closeWord(); reader.close();
     if (run) return stat('翻譯進行中，請先停止或等它完成再編輯');
     if (cur.scan) return stat('這份還沒有文字，請先辨識文字');
     B.dataset.edit = 1; undo = []; $('edundo').disabled = true; $('edbar').hidden = false; $('bedit').textContent = '完成'; $('bedit').classList.add('on'); $('bedit').setAttribute('aria-pressed', true); unmark(); stat('');
@@ -752,7 +752,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   }
   const slide = () => { $('mdc').style.transform = `translateY(${-$('mdt').scrollTop}px)`; }; $('mdt').addEventListener('scroll', slide, { passive: true });
   const wide = () => matchMedia('(min-width:861px)').matches;
-  $('mdopen').onclick = () => {
+  $('mdopen').onclick = () => { reader.close();
     if (ed) { commit(); closeEd(); } const at = [...nodes].find(([, e]) => e.getBoundingClientRect().bottom > 60)?.[0]; endEdit();
     mx = { start: cur.blocks, was: [cur.edited, cur.rev], base: cur.blocks, refs: { img: [], tbl: [] }, tr: 0 }; $('mdl').hidden = !count(cur.blocks)[1]; $('mdl').value = 'src';
     for (const b of $('mdtool').children) b.disabled = false; $('mdh').hidden = $('mdt').hidden = $('mdcw').hidden = false; $('mdt').value = mdDoc(cur.blocks, 0, mx.refs); mdMode(wide() ? 'both' : 'edit'); $('mds').textContent = '會自動儲存'; measure();
@@ -821,7 +821,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   $('lm').onclick = e => { const v = e.target.dataset.v; if (!v) return; const keep = [...nodes.values()].find(n => n.getBoundingClientRect().bottom > 40); setView(v); if (scrollY > 200) keep?.scrollIntoView(); menu(false); $('blang').focus({ preventScroll: true }); };
   document.addEventListener('click', e => { if (!$('lm').contains(e.target)) menu(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lm').hidden) { menu(false); $('blang').focus(); } });
-  const goHome = () => { closeWord(); endEdit(); endMd(); stopTr(); stat(''); cur = null; $('view').hidden = $('bar').hidden = $('lm').hidden = true; $('home').hidden = false; $('doc').replaceChildren(); scrollTo(0, 0); recents(); };
+  const goHome = () => { closeWord(); reader.close(); endEdit(); endMd(); stopTr(); stat(''); cur = null; $('view').hidden = $('bar').hidden = $('lm').hidden = true; $('home').hidden = false; $('doc').replaceChildren(); scrollTo(0, 0); recents(); };
   $('bopen').onclick = () => { goHome(); if (location.hash === '#read') location.hash = ''; };
   addEventListener('hashchange', () => {        // 瀏覽器的上一頁、下一頁
     if (location.hash !== '#read') { if (cur) goHome(); } else if (!cur && ls.get('last')) openDoc(ls.get('last'));
