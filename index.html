@@ -220,6 +220,7 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
 .fld:focus{border-color:var(--teal);outline:none}.fld a{color:var(--teal)}textarea.fld{min-height:160px;font-family:ui-monospace,Menlo,Consolas,"Noto Sans TC",monospace;font-size:16px;white-space:pre;overflow:auto}
 .prev{max-height:26vh;overflow:auto;padding:8px 10px;border:2px dashed var(--line);border-radius:10px;font-size:15px;line-height:1.5}.prev table{border-collapse:collapse;width:100%}.prev :is(td,th){border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}.prev th{background:var(--tint)}.prev :is(p,h2,h3,h4,h5){margin:0 0 6px}.prev .li{display:grid;grid-template-columns:1.4em 1fr}
 .ops{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ops button{min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:none;color:var(--teal);cursor:pointer;font:inherit;font-size:15px}
+#edact{position:sticky;bottom:calc(-14px - env(safe-area-inset-bottom,0px));margin:10px -16px calc(-14px - env(safe-area-inset-bottom,0px));padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
 .ops button[aria-pressed=true]{border-color:var(--teal);background:var(--tint);font-weight:700}
 .ops button:hover{background:var(--tint)}.ops button:disabled{opacity:.4;cursor:default}.ops .go{border-color:var(--teal);background:var(--teal);color:var(--on);font-weight:700}.ops .go:hover{background:var(--teal)}
 @media(max-width:520px){#ed{padding-inline:12px;max-height:66vh}.ops{gap:6px}.ops button{padding:0 10px}.fld{min-height:64px;max-height:17vh}[data-edit] #doc{padding-bottom:72vh}}
@@ -250,11 +251,10 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
   <span id="mds" role="status"></span><button id="mdcancel">放棄修改</button><button id="mddone" class="go">完成</button></div>
 <div id="mdcw" aria-hidden="true" hidden><div id="mdc"></div></div><textarea id="mdt" aria-label="Markdown 全文" spellcheck="false" hidden></textarea><div id="mdm" aria-hidden="true"></div>
 <section id="ed" aria-label="編輯段落" hidden><header><h2 id="edt">編輯段落</h2>
-  <select id="edk" aria-label="段落類型"><option value="title">文件標題</option><option value="h2">標題一</option><option value="h3">標題二</option><option value="h4">標題三</option><option value="p">內文</option><option value="li">清單</option><option value="q">引文</option></select>
-  <button class="lnk" id="edx">取消</button></header>
+  <select id="edk" aria-label="段落類型"><option value="title">文件標題</option><option value="h2">標題一</option><option value="h3">標題二</option><option value="h4">標題三</option><option value="p">內文</option><option value="li">清單</option><option value="q">引文</option></select></header>
   <div id="edf"></div><p class="note" id="edh"></p>
   <div class="ops" id="edops"></div>
-  <div class="ops"><button class="go" id="edsave">儲存</button><button id="ednext">儲存並到下一段</button></div>
+  <div class="ops" id="edact"><button class="go" id="edsave">儲存</button><button id="edx">取消</button><button id="ednext">儲存並到下一段</button></div>
 </section>
 <div id="stat" role="status" hidden><span id="stt"></span><button id="stb" hidden></button><i id="sti"></i></div>
 <dialog id="dtoc"><header><h2>目錄</h2><button class="lnk" data-x>關閉</button></header><div class="tl" id="dtl"></div></dialog>

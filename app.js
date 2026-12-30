@@ -247,7 +247,7 @@
       else if (b.t === 'q') { const q = el('blockquote'); q.append(reg(el('p'), b)); out.append(q); }
       else if (b.t === 'li') { if (!list) { list = el('div', 'list'); list.setAttribute('role', 'list'); out.append(list); } const l = el('div', 'li'); l.setAttribute('role', 'listitem'); l.style.setProperty('--d', b.d); l.append(el('span', 'mk', b.mk), reg(el('div'), b)); list.append(l); }
       else if (b.t === 'code') { const e = el('pre', '', b.s); owner.set(e, { u: b }); out.append(e); }
-      else if (b.t === 'img') { let f = figs.get(b); if (f && !cell) { f.style.textAlign = b.al || ''; f.firstChild.width = b.w; f.firstChild.height = b.h; out.append(f); continue; } f = el('figure'); if (!cell) figs.set(b, f); const i = el('img'); i.src = b.src; i.width = b.w; i.height = b.h; i.alt = '文件中的圖片'; i.loading = 'lazy'; f.append(i); if (b.al) f.style.textAlign = b.al; owner.set(f, { u: b }); out.append(f); }
+      else if (b.t === 'img') { let f = figs.get(b); if (f && !cell) { if (f.firstChild.getAttribute('src') !== b.src) f.firstChild.src = b.src; f.style.textAlign = b.al || ''; f.firstChild.width = b.w; f.firstChild.height = b.h; out.append(f); continue; } f = el('figure'); if (!cell) figs.set(b, f); const i = el('img'); i.src = b.src; i.width = b.w; i.height = b.h; i.alt = '文件中的圖片'; i.loading = 'lazy'; f.append(i); if (b.al) f.style.textAlign = b.al; owner.set(f, { u: b }); out.append(f); }
       else if (b.t === 'page' && b.slide) out.append(el('div', 'pg', `投影片 ${b.n}`));
       else if (b.t === 'page') { const p = el('div', 'pg'), x = el('button', 'lnk', `第 ${b.n} 頁，看原頁`); x.onclick = () => origPage(p, x, b.n); p.append(x); out.append(p); }
       else if (b.t === 'table') {
@@ -548,14 +548,16 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   }
   const closeEd = () => { clearTimeout(liveT); ed = null; $('ed').hidden = true; $('edbar').hidden = !B.dataset.edit; $('doc').querySelectorAll('.sel').forEach(e => e.classList.remove('sel')); };
   const elOf = u => { for (const e of $('doc').querySelectorAll('p,h1,h2,h3,h4,h5,.li>div,figure,pre')) if (owner.get(e)?.u === u) return e; return null; };
-  function snap() { undo.push([cloneBlocks(cur.blocks), cur.edited, cur.rev]); if (undo.length > 60) undo.shift(); $('edundo').disabled = false; }
+  let sess = {};                       // 這次開啟面板後的第一個復原點，按「取消」就回到這裡
+  function snap() { undo.push([cloneBlocks(cur.blocks), cur.edited, cur.rev]); if (undo.length > 60) undo.shift(); $('edundo').disabled = false; sess.first ||= undo[undo.length - 1]; }
   function changed(u) { cur.edited = cur.rev = Date.now(); redraw(u); save(); }
   function redraw(u) {                 // 重畫後讓同一段留在畫面同一個位置
     const y = scrollY, a = u && elOf(u)?.getBoundingClientRect().top; show(cur, 1); scrollTo(0, y); const e = u && elOf(u); if (e && a != null) scrollBy(0, e.getBoundingClientRect().top - a);
   }
   const FIELD = { src: () => `原文（${cur.dir === 'zh' ? '中文' : '英文'}）`, tr: () => `譯文（${cur.dir === 'zh' ? '英文' : '中文'}）` };
-  function edit(o) {
+  function edit(o, keep) {             // keep：同一次編輯的延續（調整寬度、移動等），取消時一起還原
     if (ed) { const u = o.u; commit(); closeEd(); if (u && !locate(u)) return; }
+    if (!keep) sess = {};
     if (!o.u) { o.u = { t: 'p', id: nextId(), runs: [], en: 0 }; o.fresh = 1; }      // 空白儲存格
     ed = o; const { u } = o, txt = textual(u), f = $('edf'); f.replaceChildren(); o.f = {};
     if (txt) for (const k of cur.dir === 'zh' ? ['src', 'tr'] : ['tr', 'src']) {
@@ -565,9 +567,9 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     } else if (u.t === 'code') { const t = el('textarea', 'fld'); t.value = u.s; t.setAttribute('aria-label', '內容'); f.append(t); o.f.code = t; }
     $('edt').textContent = o.cell ? '編輯儲存格' : txt ? '編輯段落' : u.t === 'img' ? '圖片' : u.t === 'table' ? '表格' : '編輯內容';
     $('edk').hidden = !txt || !!o.cell; if (txt) $('edk').value = TYPE(u);
-    $('edh').textContent = txt ? '選取文字按 Ctrl 或 ⌘ 加 B 可設粗體，也可以直接貼上圖片。清空譯文就會變回未翻譯，可以重翻。點別段會自動儲存。' : '';
+    $('edh').textContent = txt ? '選取文字按 Ctrl 或 ⌘ 加 B 可設粗體，也可以直接貼上圖片。清空譯文就會變回未翻譯，可以重翻。點別段會自動儲存。' : u.t === 'img' ? '調整會立刻顯示在文章裡。按「取消」會回到開啟這個面板之前的樣子。' : '';
     $('edsave').textContent = '儲存'; $('ednext').hidden = !txt && u.t !== 'code';
-    ops(o); $('ed').hidden = false; $('edbar').hidden = true; $('edsave').hidden = !txt && u.t !== 'code';
+    ops(o); $('ed').hidden = false; $('edbar').hidden = true;
     const e = o.cell ? [...$('doc').querySelectorAll('td,th')].find(x => owner.get(x)?.cell === o.cell) : elOf(u);
     $('doc').querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
     if (e) { e.classList.add('sel'); const r = e.getBoundingClientRect(), room = innerHeight - $('ed').offsetHeight; if (r.top < 20 || r.bottom > room - 10) scrollBy(0, r.top - Math.max(20, Math.min(90, room - r.height - 20))); }
@@ -598,7 +600,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     const o = ed, list = []; stat('加入圖片中', .5);
     try { for (const f of files) list.push(await readImg(f)); } catch (e) { return fail(e); }
     if (ed !== o) return stat(''); const put = (bs, i) => { bs.splice(i, 0, ...list); return list[list.length - 1]; };
-    if (o.cell) { snap(); commit(1); put(o.cell.blocks, o.cell.blocks.length); closeEd(); changed(list[0]); edit({ u: list[list.length - 1] }); }
+    fresh(); if (o.cell) { snap(); commit(1); put(o.cell.blocks, o.cell.blocks.length); closeEd(); changed(list[0]); edit({ u: list[list.length - 1] }, 1); }
     else restruct(u => { const [bs, i] = locate(u); return put(bs, i + 1); });
     stat(`已插入 ${list.length} 張圖片`);
   }
@@ -633,7 +635,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   /* 用 Markdown 新增內容，或改寫整個表格 */
   const MD = '| 欄位一 | 欄位二 | 欄位三 |\n| --- | --- | --- |\n| 內容 | 內容 | 內容 |\n| 內容 | 內容 | 內容 |';
   function mdBox(table) {
-    const at = table || ed.u; commit(); closeEd(); if (!locate(at)) return;
+    const at = table || ed.u; commit(); closeEd(); if (!locate(at)) return; sess = {};
     const box = el('textarea', 'fld'), prev = el('div', 'prev'), w1 = el('div'), w2 = el('div'); box.value = table ? toMd({ blocks: [table] }, 'src').trim() : MD; box.spellcheck = false; box.setAttribute('aria-label', 'Markdown 內容');
     ed = { u: at, table, box, md: box.value }; w1.append(el('b', '', 'Markdown'), box); w2.append(el('b', '', '預覽'), prev); $('edf').replaceChildren(w1, w2);
     const show1 = () => { const d = el('div'), bs = userMd(box.value); build(bs, d); nodes.delete(undefined); d.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); prev.replaceChildren(...(bs.length ? d.childNodes : [el('p', 'note', '還沒有內容')])); }; let t; box.oninput = () => { clearTimeout(t); t = setTimeout(show1, 150); }; show1();
@@ -652,7 +654,8 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     if (t === 'title') { for (const b of cur.blocks) if (b.title) { delete b.title; b.l = 2; } Object.assign(u, { t: 'h', l: 1, title: 1 }); }
     else if (/^h/.test(t)) Object.assign(u, { t: 'h', l: +t[1] }); else if (t === 'li') Object.assign(u, { t: 'li', d: 0, mk: '•' }); else u.t = t;
   }
-  function restruct(fn) { snap(); const o = ed; commit(1); const u = fn(o.u) || null; closeEd(); changed(u && locate(u) ? u : null); if (u && locate(u)) edit({ u }); }
+  function restruct(fn) { snap(); const o = ed; commit(1); const u = fn(o.u) || null; closeEd(); changed(u && locate(u) ? u : null); if (u && locate(u)) edit({ u }, 1); }
+  const fresh = () => { commit(); sess = {}; };       // 接下來是新加的內容：先存好目前這段，取消時只拿掉新加的
   function tableOp(fn) { snap(); commit(1); fn(); closeEd(); changed(null); }
   const merge = () => restruct(u => {
     const [bs, i] = locate(u), p = before(bs, i); const tr = p.tr && u.tr ? joinRuns(p.tr, u.tr) : (p.tr && !u.en) ? joinRuns(p.tr, u.runs) : (u.tr && !p.en) ? joinRuns(p.runs, u.tr) : null;
@@ -670,7 +673,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
       bs.splice(i + 1, 0, n); return n;
     });
   }
-  const insert = () => restruct(u => { const [bs, i] = locate(u), n = { t: 'p', id: nextId(), runs: [], en: 0 }; bs.splice(i + 1, 0, n); return n; });
+  const insert = () => fresh() || restruct(u => { const [bs, i] = locate(u), n = { t: 'p', id: nextId(), runs: [], en: 0 }; bs.splice(i + 1, 0, n); return n; });
   const move = d => restruct(u => { const [bs, i] = locate(u), o = d < 0 ? before(bs, i) : after(bs, i); if (!o) return u; bs.splice(i, 1); bs.splice(bs.indexOf(o) + (d > 0 ? 1 : 0), 0, u); return u; });
   const remove = () => { restruct(u => { const [bs, i] = locate(u); bs.splice(i, 1); }); stat('已刪除', null, '復原', () => { undoLast(); stat(''); }); statT = setTimeout(() => stat(''), 8000); };
   function undoLast() { if (ed) closeEd(); const x = undo.pop(); if (!x) return; [cur.blocks, cur.edited, cur.rev] = x; cur.rev = Date.now(); $('edundo').disabled = !undo.length; redraw(null); save(); }
@@ -682,8 +685,8 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     }
   });
   $('bedit').onclick = () => B.dataset.edit ? endEdit() : startEdit();
-  $('edend').onclick = endEdit; $('edundo').onclick = undoLast; $('edx').onclick = () => { const { u, md } = ed; clearTimeout(liveT); if (!md && textual(u) && nodes.get(u.id)?.isConnected) fill(nodes.get(u.id), u); closeEd(); if (!md && textual(u) && !u.runs.length && !u.tr && locate(u)) undoLast(); };
-  $('edsave').onclick = () => { const o = ed; if (o.md) { if (o.table && o.box.value.trim() === o.md.trim()) { closeEd(); return stat('沒有變動'); } if (!applyMd()) return stat('還沒有可以插入的內容'); closeEd(); return stat(o.table ? '已儲存' : '已插入'); } stat(!commit() ? '沒有變動' : o.stale ? '已儲存。原文改了，記得看看譯文要不要一起改' : '已儲存'); closeEd(); };
+  $('edend').onclick = endEdit; $('edundo').onclick = undoLast; $('edx').onclick = () => { const { u, md } = ed; clearTimeout(liveT); if (!md && textual(u) && nodes.get(u.id)?.isConnected) fill(nodes.get(u.id), u); closeEd(); const x = sess.first; if (!x || md) return; const i = undo.indexOf(x); if (i >= 0) undo.length = i; [cur.blocks, cur.edited, cur.rev] = x; cur.rev = Date.now(); $('edundo').disabled = !undo.length; redraw(null); save(); stat('已取消，回到修改前的樣子'); };
+  $('edsave').onclick = () => { const o = ed; if (o.md) { if (o.table && o.box.value.trim() === o.md.trim()) { closeEd(); return stat('沒有變動'); } if (!applyMd()) return stat('還沒有可以插入的內容'); closeEd(); return stat(o.table ? '已儲存' : '已插入'); } stat(!commit() && !sess.first ? '沒有變動' : o.stale ? '已儲存。原文改了，記得看看譯文要不要一起改' : '已儲存'); closeEd(); };
   $('ednext').onclick = () => {
     const list = []; (function go(bs, c) { for (const b of bs) if (b.rows) b.rows.forEach(r => r.forEach(x => go(x.blocks, { cell: x, row: r, table: b }))); else if (b.runs || b.t === 'code') list.push({ ...c, u: b }); })(cur.blocks, {});
     const i = list.findIndex(x => x.u === ed.u), n = list[i + 1]; if (!n || i < 0) { commit(); closeEd(); return stat('已經是最後一段'); } edit(n);
