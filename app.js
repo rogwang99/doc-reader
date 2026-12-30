@@ -548,6 +548,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   }
   const closeEd = () => { clearTimeout(liveT); ed = null; $('ed').hidden = true; $('edbar').hidden = !B.dataset.edit; $('doc').querySelectorAll('.sel').forEach(e => e.classList.remove('sel')); };
   const elOf = u => { for (const e of $('doc').querySelectorAll('p,h1,h2,h3,h4,h5,.li>div,figure,pre')) if (owner.get(e)?.u === u) return e; return null; };
+  const keys = matchMedia('(any-hover:hover) and (any-pointer:fine)').matches;      // 有滑鼠的裝置才提示鍵盤操作
   let sess = {};                       // 這次開啟面板後的第一個復原點，按「取消」就回到這裡
   function snap() { undo.push([cloneBlocks(cur.blocks), cur.edited, cur.rev]); if (undo.length > 60) undo.shift(); $('edundo').disabled = false; sess.first ||= undo[undo.length - 1]; }
   function changed(u) { cur.edited = cur.rev = Date.now(); redraw(u); save(); }
@@ -567,7 +568,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     } else if (u.t === 'code') { const t = el('textarea', 'fld'); t.value = u.s; t.setAttribute('aria-label', '內容'); f.append(t); o.f.code = t; }
     $('edt').textContent = o.cell ? '編輯儲存格' : txt ? '編輯段落' : u.t === 'img' ? '圖片' : u.t === 'table' ? '表格' : '編輯內容';
     $('edk').hidden = !txt || !!o.cell; if (txt) $('edk').value = TYPE(u);
-    $('edh').textContent = txt ? '選取文字按 Ctrl 或 ⌘ 加 B 可設粗體，也可以直接貼上圖片。清空譯文就會變回未翻譯，可以重翻。點別段會自動儲存。' : u.t === 'img' ? '調整會立刻顯示在文章裡。按「取消」會回到開啟這個面板之前的樣子。' : '';
+    $('edh').textContent = txt ? '選取文字按 Ctrl 或 ⌘ 加 B 可設粗體，也可以直接貼上圖片。清空譯文就會變回未翻譯，可以重翻。點別段會自動儲存。' + (keys ? o.cell ? '還沒點進文字框時按 Del，會清空這一格。' : '還沒點進文字框時按 Del，會刪除整段。' : '') : u.t === 'img' ? '調整會立刻顯示在文章裡。按「取消」會回到開啟這個面板之前的樣子。' + (keys ? '按 Del 可刪除圖片。' : '') : '';
     $('edsave').textContent = '儲存'; $('ednext').hidden = !txt && u.t !== 'code';
     ops(o); $('ed').hidden = false; $('edbar').hidden = true;
     const e = o.cell ? [...$('doc').querySelectorAll('td,th')].find(x => owner.get(x)?.cell === o.cell) : elOf(u);
@@ -588,7 +589,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     if (/^(p|h|img)$/.test(u.t) && !o.cell) for (const [v, n] of [['', '靠左'], ['center', '置中'], ['right', '靠右']]) { add(n, () => restruct(x => { if (v) x.al = v; else delete x.al; return x; })); $('edops').lastChild.setAttribute('aria-pressed', (u.al || '') === v); }
     if (T) { add('與上一段合併', merge, !textual(prev)); add('從游標處分段', split); add('下方新增一段', insert); add('插入圖片', () => pickImg(f => insertImg(f))); add('插入表格（Markdown）', () => mdBox()); }
     if (u.t === 'img') { sizes(o, add); add('更換圖片', () => pickImg(f => swapImg(f[0]))); add('下方再插入圖片', () => pickImg(f => insertImg(f))); add('下方新增一段', insert); add('插入表格（Markdown）', () => mdBox()); }
-    add('上移', () => move(-1), !prev); add('下移', () => move(1), !after(bs, i)); add('刪除', remove);
+    add('上移', () => move(-1), !prev); add('下移', () => move(1), !after(bs, i)); add('刪除', remove); $('edops').lastChild.title = '也可以按鍵盤的 Del';
   }
   /* 圖片：從檔案、貼上或拖放加入，統一轉成 PNG/JPEG 存進文件 */
   let onImg = null;
@@ -675,7 +676,19 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   }
   const insert = () => fresh() || restruct(u => { const [bs, i] = locate(u), n = { t: 'p', id: nextId(), runs: [], en: 0 }; bs.splice(i + 1, 0, n); return n; });
   const move = d => restruct(u => { const [bs, i] = locate(u), o = d < 0 ? before(bs, i) : after(bs, i); if (!o) return u; bs.splice(i, 1); bs.splice(bs.indexOf(o) + (d > 0 ? 1 : 0), 0, u); return u; });
-  const remove = () => { restruct(u => { const [bs, i] = locate(u); bs.splice(i, 1); }); stat('已刪除', null, '復原', () => { undoLast(); stat(''); }); statT = setTimeout(() => stat(''), 8000); };
+  const gone = t => { stat(t, null, '復原', () => { undoLast(); stat(''); }); statT = setTimeout(() => stat(''), 8000); };
+  const remove = () => { restruct(u => { const [bs, i] = locate(u); bs.splice(i, 1); }); gone('已刪除'); };
+  // 按 Del：刪掉選取的段落或圖片，接著選取下一個，方便連續刪除；儲存格只清空內容
+  function delKey() {
+    const { u, cell } = ed; if (cell) { if (cell.blocks.length) { tableOp(() => { cell.blocks = []; }); gone('已清空儲存格'); } return; }
+    const at = locate(u); if (!at) return; const n = after(...at) || before(...at); remove(); if (n && locate(n) && (textual(n) || n.t === 'img')) edit({ u: n });
+  }
+  document.addEventListener('keydown', e => {
+    if (!B.dataset.edit || !ed || ed.md || !/^(Delete|Backspace)$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    const t = e.target, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+    if (typing && (!t.isContentEditable || ed.cell || [ed.f.src, ed.f.tr].some(d => d && d.textContent.trim()))) return;      // 還有文字時照常刪字
+    e.preventDefault(); if (!e.repeat) delKey();
+  });
   function undoLast() { if (ed) closeEd(); const x = undo.pop(); if (!x) return; [cur.blocks, cur.edited, cur.rev] = x; cur.rev = Date.now(); $('edundo').disabled = !undo.length; redraw(null); save(); }
   $('doc').addEventListener('click', e => {
     if (!B.dataset.edit || e.target.closest('.pg,.toc,[data-live]')) return; e.preventDefault();
@@ -692,7 +705,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     const i = list.findIndex(x => x.u === ed.u), n = list[i + 1]; if (!n || i < 0) { commit(); closeEd(); return stat('已經是最後一段'); } edit(n);
   };
   $('ed').onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $(ed?.md ? 'edsave' : 'ednext').click(); } else if (e.key === 'Escape') { e.stopPropagation(); $('edx').click(); } };
-  document.addEventListener('keydown', e => { if (B.dataset.edit && !ed && !e.shiftKey && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && undo.length) { e.preventDefault(); undoLast(); } });
+  document.addEventListener('keydown', e => { if (B.dataset.edit && !ed?.md && !(ed && (e.target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) && !e.shiftKey && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && (undo.length || ed)) { e.preventDefault(); if (ed) commit(); undoLast(); } });
 
   /* ---------- Markdown 全文編輯（左寫右看） ---------- */
   let mx = null, mxT, mxS;             // mx：{ start 進來時的內容, base 合併基準, refs, tr, pos, ys }
