@@ -675,7 +675,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     });
   }
   const insert = () => fresh() || restruct(u => { const [bs, i] = locate(u), n = { t: 'p', id: nextId(), runs: [], en: 0 }; bs.splice(i + 1, 0, n); return n; });
-  const move = d => restruct(u => { const [bs, i] = locate(u), o = d < 0 ? before(bs, i) : after(bs, i); if (!o) return u; bs.splice(i, 1); bs.splice(bs.indexOf(o) + (d > 0 ? 1 : 0), 0, u); return u; });
+  const move = d => restruct(u => { const [bs, i] = locate(u), o = d < 0 ? before(bs, i) : after(bs, i); if (!o) return u; const cross = bs[i + d].t === 'page'; bs.splice(i, 1); bs.splice(bs.indexOf(o) + ((d > 0) !== cross ? 1 : 0), 0, u); return u; });      // 跨頁時只越過分頁線：上移到前一頁最下方，下移到後一頁最上方
   const gone = t => { stat(t, null, '復原', () => { undoLast(); stat(''); }); statT = setTimeout(() => stat(''), 8000); };
   // 刪除後接著選取下一個（最後一個則選上一個），可以連續刪除
   const remove = () => { const { u } = ed, at = locate(u); if (!at) return; const n = after(...at) || before(...at); restruct(x => { const [bs, i] = locate(x); bs.splice(i, 1); }); gone(u.t === 'table' ? '已刪除表格' : '已刪除'); if (n && locate(n)) edit({ u: n }); };
