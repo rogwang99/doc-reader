@@ -179,7 +179,7 @@
   }
   function drawToc() { const box = $('doc').querySelector('.toc .tl'); if (box) box.replaceChildren(...toc()); }
   function show(d) {
-    if (cur !== d) stopTr(); cur = d; nodes.clear();
+    if (cur !== d) stopTr(); cur = d; nodes.clear(); ls.set('last', d.id); if (location.hash !== '#read') location.hash = 'read';
     if (!d.dir) { if (count(d.blocks)[1]) d.dir = 'en'; else setDir(d); }
     const doc = $('doc'); doc.replaceChildren();
     const ti = d.blocks.findIndex(b => b.title), head = document.createDocumentFragment(), rest = [...d.blocks];
@@ -412,7 +412,12 @@ ${left.map(u => `@@${u.id}@@ ${enc(u.runs)}`).join('\n\n')}`;
   $('bminus').onclick = () => size(fs - 2); $('bplus').onclick = () => size(fs + 2);
   $('bnight').onclick = () => { R.dataset.theme = getComputedStyle(R).colorScheme.includes('dark') ? 'light' : 'dark'; ls.set('theme', R.dataset.theme); };
   $('blang').onclick = () => { const L = ['both', 'zh', 'src'], keep = [...nodes.values()].find(e => e.getBoundingClientRect().bottom > 40); setLang(L[(L.indexOf(B.dataset.lang) + 1) % 3]); if (scrollY > 200) keep?.scrollIntoView(); };
-  $('bopen').onclick = async () => { stopTr(); stat(''); cur = null; $('view').hidden = $('bar').hidden = true; $('home').hidden = false; $('doc').replaceChildren(); scrollTo(0, 0); recents(); };
+  const goHome = () => { stopTr(); stat(''); cur = null; $('view').hidden = $('bar').hidden = true; $('home').hidden = false; $('doc').replaceChildren(); scrollTo(0, 0); recents(); };
+  $('bopen').onclick = () => { goHome(); if (location.hash === '#read') location.hash = ''; };
+  addEventListener('hashchange', () => {        // 瀏覽器的上一頁、下一頁
+    if (location.hash !== '#read') { if (cur) goHome(); } else if (!cur && ls.get('last')) openDoc(ls.get('last'));
+  });
+  if (location.hash === '#read' && ls.get('last')) setTimeout(() => { if (!cur) openDoc(ls.get('last')); });
   $('btoc').onclick = () => { const t = toc(); $('dtl').replaceChildren(...(t.length ? t : [el('p', '', '這份文件沒有標題，無法列出目錄。')])); $('dtoc').showModal(); };
   for (const d of document.querySelectorAll('dialog')) d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) d.close(); };
   $('bdl').onclick = () => { const k = count(cur.blocks)[1]; $('dlang').hidden = !k; const N = names(); $('dlz').textContent = '只要' + N.zh; $('dls').textContent = '只要' + N.src; const now = document.querySelector(`[name=dl][value=${k ? B.dataset.lang : 'src'}]`); if (now) now.checked = true; $('origd').textContent = cur.name; $('ddl').showModal(); };
