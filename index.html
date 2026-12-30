@@ -105,6 +105,11 @@ button,input{font:inherit;color:inherit}
 .it>.open:hover,#glist button:hover{color:var(--teal)}
 .it small{display:block;color:var(--soft);font-size:13px}
 .row select{min-height:48px;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit}
+#selbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px;padding:10px 14px;background:var(--tint);border-radius:10px}
+#selbar b{flex:1 1 90px}#selbar select{min-height:46px;padding:0 10px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit}
+.all{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+#selbar input,.it input{width:22px;height:22px;accent-color:var(--teal);flex:none;margin:0}
+label.it{cursor:pointer;gap:12px;padding:12px 8px;min-height:60px}label.it span{overflow-wrap:anywhere}label.it:has(:checked){background:var(--tint)}
 .star{background:none;border:0;width:44px;min-height:48px;font-size:22px;color:var(--teal);cursor:pointer;flex:none}
 .it .lnk{flex:none}
 .cats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -134,10 +139,13 @@ button,input{font:inherit;color:inherit}
     <div id="lfull" hidden>
     <div class="row"><input id="lq" type="search" aria-label="搜尋文件" placeholder="搜尋標題、檔名或分類"><select id="lsort" aria-label="排序"><option value="time">最近開啟</option><option value="added">最近加入</option><option value="title">標題</option></select></div>
     <div id="cats" class="cats" hidden></div>
+    <div id="selbar" hidden><label class="all"><input type="checkbox" id="sall">全選</label><b id="scount" role="status"></b>
+      <select id="sfmt" aria-label="匯出格式"><option value="pack">對照檔（可再匯入）</option><option value="pdf">PDF</option><option value="docx">Word</option></select>
+      <button class="btn go" id="sgo">匯出</button><button class="lnk" id="scancel">取消</button></div>
     <div class="items" id="rlist"></div>
     <p class="note" id="lnone" hidden>沒有符合的文件。</p>
     <p class="note" id="lsum"></p>
-    <button class="lnk" id="lback">匯出全部</button>
+    <button class="lnk" id="lsel">勾選匯出</button><button class="lnk" id="lback">匯出全部</button>
     </div>
   </section>
   <section id="drive">

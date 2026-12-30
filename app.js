@@ -50,7 +50,7 @@
     if (ok) navigator.storage?.persist?.().catch(() => { });
     return ok;
   }
-  let metas = [], catNow = '';
+  let metas = [], catNow = '', sel = null, shown = [];      // sel：勾選模式中已選的 id，null 表示不在勾選模式
   const mb = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
   async function recents() { metas = (await store('meta', 'getAll')) || []; drawLib(); }
   function drawLib() {
@@ -62,7 +62,14 @@
     const q = $('lq').value.trim().toLowerCase(), by = $('lsort').value;
     const list = metas.filter(m => (!catNow || m.cat === catNow) && (!q || [m.title, m.name, m.kind, m.cat].join(' ').toLowerCase().includes(q)))
       .sort((a, b) => (b.star || 0) - (a.star || 0) || (by === 'title' ? a.title.localeCompare(b.title, 'zh-Hant') : b[by] - a[by]));
+    shown = list; $('selbar').hidden = !sel; $('lsel').hidden = !!sel;
+    if (sel) { for (const id of sel) if (!metas.some(m => m.id === id)) sel.delete(id); selCount(); }
     $('rlist').replaceChildren(...list.map(m => {
+      if (sel) {
+        const l = el('label', 'it'), c = el('input'), t = el('span', '', m.title); c.type = 'checkbox'; c.checked = sel.has(m.id);
+        c.onchange = () => { c.checked ? sel.add(m.id) : sel.delete(m.id); selCount(); };
+        t.append(el('small', '', [m.kind, m.cat, m.k ? (m.k >= m.n ? '已翻譯' : `已譯 ${m.k} / ${m.n} 段`) : '未翻譯', mb(m.size)].filter(Boolean).join('　'))); l.append(c, t); return l;
+      }
       const it = el('div', 'it'), b = el('button', 'open', m.title), s = el('button', 'star', m.star ? '★' : '☆'), e = el('button', 'lnk', '管理');
       const st = m.scan ? '尚未辨識文字' : m.k ? (m.k >= m.n ? '已翻譯' : `已譯 ${m.k} / ${m.n} 段`) : '';
       b.append(el('small', '', [m.kind, m.cat, st, mb(m.size), new Date(m.time).toLocaleDateString('zh-TW')].filter(Boolean).join('　')));
@@ -75,6 +82,40 @@
     $('lnone').hidden = !!list.length;
     $('lsum').textContent = `共 ${metas.length} 份，原始檔合計 ${mb(metas.reduce((a, m) => a + m.size, 0))}。文件、譯文和辨識結果都存在這個瀏覽器，點開不必重新處理。換裝置或清除瀏覽資料前，請先匯出全部。`;
   }
+  function selCount() {
+    const k = shown.filter(m => sel.has(m.id)).length;
+    $('scount').textContent = `已選 ${sel.size} 份`; $('sgo').disabled = !sel.size;
+    $('sall').checked = k > 0 && k === shown.length; $('sall').indeterminate = k > 0 && k < shown.length;
+  }
+  const safe = s => s.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || '文件';
+  const day = () => { const n = new Date(); return `${n.getFullYear()}${String(n.getMonth() + 1).padStart(2, '0')}${String(n.getDate()).padStart(2, '0')}`; };
+  async function exportSel() {
+    if (busy) return stat('上一個檔案還在處理'); busy = 1;
+    const list = metas.filter(m => sel.has(m.id)), f = $('sfmt').value, bad = [];
+    try {
+      if (f === 'pack') await deliver(list.length === 1 ? safe(list[0].title) + '-對照檔.json' : `對照檔-${list.length}份-${day()}.json`, await pack(list));
+      else {
+        const Z = list.length > 1 ? new (await lib('zip'))() : null, used = {}; let one = null;
+        for (let i = 0; i < list.length; i++) {
+          const m = list[i], at = `第 ${i + 1} / ${list.length} 份：`; stat(at + m.title.slice(0, 20), i / list.length);
+          try {
+            const d = await store('docs', 'get', m.id), k = count(d.blocks)[1], lang = k ? 'both' : 'src'; layers.zh = d.dir === 'zh';
+            const b = f === 'pdf' ? await toPdf({ title: d.title, blocks: d.blocks }, lang, t => stat(at + t, i / list.length)) : await toDocx({ title: d.title, blocks: d.blocks }, lang);
+            let n = safe(d.base || d.title) + (k ? '-中英對照' : ''); used[n] = (used[n] || 0) + 1; if (used[n] > 1) n += `-${used[n]}`;
+            if (Z) Z.file(`${n}.${f}`, b); else one = [`${n}.${f}`, b];
+          } catch (e) { console.error(e); bad.push(m.title); }
+        }
+        if (bad.length === list.length) throw new Error('這些文件都無法轉檔，請改用對照檔');
+        if (Z) { stat('打包中', .95); await deliver(`文件-${f === 'pdf' ? 'PDF' : 'Word'}-${list.length - bad.length}份-${day()}.zip`, await Z.generateAsync({ type: 'blob' })); } else await deliver(...one);
+        if (bad.length) stat(`有 ${bad.length} 份無法轉檔：${bad.join('、')}`, null, '知道了', () => stat(''));
+      }
+      sel = null; drawLib();
+    } catch (e) { fail(e); } finally { busy = 0; }
+  }
+  $('lsel').onclick = () => { sel = new Set(); drawLib(); $('selbar').scrollIntoView({ block: 'nearest' }); };
+  $('scancel').onclick = () => { sel = null; drawLib(); };
+  $('sall').onchange = () => { for (const m of shown) $('sall').checked ? sel.add(m.id) : sel.delete(m.id); drawLib(); };
+  $('sgo').onclick = exportSel;
   async function openDoc(id) {
     const d = await store('docs', 'get', id); if (!d) return stat('找不到這份文件的內容，請重新載入檔案');
     show(d); const m = await store('meta', 'get', id); if (m) store('meta', 'put', { ...m, time: Date.now() });
