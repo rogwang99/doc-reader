@@ -27,7 +27,7 @@ const tidy = runs => {
   for (const r of runs) {
     if (!r.s) continue;
     const p = out[out.length - 1];
-    if (p && !!p.b === !!r.b && !!p.i === !!r.i && !!p.sup === !!r.sup && !!p.sub === !!r.sub && p.href === r.href) p.s += r.s;
+    if (p && !!p.b === !!r.b && !!p.i === !!r.i && !!p.sup === !!r.sup && !!p.sub === !!r.sub && p.href === r.href && p.q === r.q) p.s += r.s;
     else out.push({ ...r });
   }
   for (const r of out) r.s = r.s.replace(/[ \t\r\f\u00a0]+/g, ' ').replace(/ *\n */g, '\n');
