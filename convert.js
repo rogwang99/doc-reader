@@ -27,7 +27,7 @@ const tidy = runs => {
   for (const r of runs) {
     if (!r.s) continue;
     const p = out[out.length - 1];
-    if (p && !!p.b === !!r.b && !!p.i === !!r.i && !!p.sup === !!r.sup && !!p.sub === !!r.sub && p.href === r.href && p.q === r.q) p.s += r.s;
+    if (p && !!p.b === !!r.b && !!p.i === !!r.i && !!p.sup === !!r.sup && !!p.sub === !!r.sub && !!p.u === !!r.u && !!p.x === !!r.x && p.href === r.href && p.q === r.q) p.s += r.s;
     else out.push({ ...r });
   }
   for (const r of out) r.s = r.s.replace(/[ \t\r\f\u00a0]+/g, ' ').replace(/ *\n */g, '\n');
@@ -76,6 +76,8 @@ async function fromHtml(html) {
         if (T === 'STRONG' || T === 'B') g.b = 1;
         if (T === 'EM' || T === 'I') g.i = 1;
         if (T === 'SUP') g.sup = 1;
+        if (T === 'U' || T === 'INS') g.u = 1;
+        if (T === 'S' || T === 'DEL' || T === 'STRIKE') g.x = 1;
         if (T === 'SUB') g.sub = 1;
         const h = T === 'A' && n.getAttribute('href');
         if (h && /^(https?:|mailto:)/i.test(h)) g.href = h;
@@ -171,23 +173,28 @@ async function readDocx(buf) {
 }
 
 /* ---------- Markdown（Google 文件備援、.md、.txt） ---------- */
-function mdInline(s) {
-  const out = [], re = /\*\*\*([^*]+)\*\*\*|\*\*([^*]+?)\*\*|\*([^*\s][^*]*?)\*|\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)\)|`([^`]+)`/g;
+function mdInline(src) {
+  // 先把 \* 這類跳脫字元換成私用字元，解析完再換回來
+  const s = src.replace(/\\([!-\/:-@\[-`{-~])/g, (_, c) => String.fromCharCode(0xe100 + c.charCodeAt(0))), un = x => x.replace(/[\ue100-\ue17f]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xe100));
+  const out = [], re = /\*\*\*([^*]+)\*\*\*|\*\*([^*]+?)\*\*|\*([^*\s][^*]*?)\*|\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)\)|`([^`]+)`|<(sup|sub)>(.*?)<\/\7>|(<br\s*\/?>)|<(u|ins)>(.*?)<\/\10>|~~(.+?)~~/gi;
   let at = 0, m;
-  const un = x => x.replace(/\\([\\`*_{}\[\]()#+\-.!|<>~=&])/g, '$1');
   while ((m = re.exec(s))) {
     if (m.index > at) out.push({ s: un(s.slice(at, m.index)) });
     if (m[1]) out.push({ s: un(m[1]), b: 1, i: 1 });
-    else if (m[2]) out.push({ s: un(m[2]), b: 1 });
-    else if (m[3]) out.push({ s: un(m[3]), i: 1 });
-    else if (m[5]) for (const r of mdInline(m[4])) out.push(/^https?:/.test(m[5]) ? { ...r, href: m[5] } : r);
-    else if (m[6]) out.push({ s: m[6] });
+    else if (m[2]) for (const r of mdInline(m[2])) out.push({ ...r, s: un(r.s), b: 1 });
+    else if (m[3]) for (const r of mdInline(m[3])) out.push({ ...r, s: un(r.s), i: 1 });
+    else if (m[5]) for (const r of mdInline(m[4])) out.push(/^(https?:|mailto:)/i.test(m[5]) ? { ...r, s: un(r.s), href: un(m[5]) } : { ...r, s: un(r.s) });
+    else if (m[6]) out.push({ s: un(m[6]) });
+    else if (m[7]) out.push({ s: un(m[8]), [m[7].toLowerCase()]: 1 });
+    else if (m[9]) out.push({ s: '\n' });
+    else if (m[10]) for (const r of mdInline(m[11])) out.push({ ...r, s: un(r.s), u: 1 });
+    else if (m[12]) for (const r of mdInline(m[12])) out.push({ ...r, s: un(r.s), x: 1 });
     at = re.lastIndex;
   }
   if (at < s.length) out.push({ s: un(s.slice(at)) });
   return tidy(out);
 }
-function readMd(text) {
+function readMd(text, asIs) {      // asIs：使用者自己寫的內容，不推測標題
   const L = text.replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n'), out = [];
   for (let i = 0; i < L.length; i++) {
     const s = L[i]; let m;
@@ -209,11 +216,25 @@ function readMd(text) {
     if ((m = /^>\s?(.*)/.exec(s))) { const r = mdInline(m[1]); if (r.length) out.push({ t: 'q', runs: r }); continue; }
     const b = [s];
     while (i + 1 < L.length && L[i + 1].trim() && !/^(\s*([-*+]|\d+[.)])\s|#{1,6}\s|\s*\||>|```)/.test(L[i + 1])) b.push(L[++i]);
-    const r = mdInline(b.reduce((a, x) => a + (/ {2}$/.test(a) ? '\n' : CJK.test(a.slice(-1)) ? '' : ' ') + x.trim()));
+    const r = mdInline(b.reduce((a, x) => a + (/ {2}$/.test(a) ? '\n' : CJK.test(a.slice(-1)) ? '' : ' ') + x.trimStart()));
     if (plain(r).trim()) out.push({ t: 'p', runs: r });
   }
-  promote(out);
+  if (!asIs) promote(out);
   return { blocks: out, warn: '' };
+}
+/* 使用者輸入的 Markdown：也接受沒有外框直線的表格，以及從 Excel、Google 試算表貼上的表格 */
+function userMd(text) {
+  const L = text.replace(/\r/g, '').split('\n'), sep = s => /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(s) && s.includes('|'), out = [], wrap = s => '| ' + s.trim().replace(/^\||(?<!\\)\|$/g, '').trim() + ' |';
+  for (let i = 0; i < L.length; i++) {
+    if (L[i].includes('\t') && !L[i].includes('|')) {      // 試算表貼上：以 Tab 分欄
+      const rows = []; while (i < L.length && L[i].includes('\t')) rows.push(L[i++].split('\t').map(c => c.trim().replace(/\|/g, '\\|'))); i--;
+      const n = Math.max(...rows.map(r => r.length)), row = r => '| ' + Array.from({ length: n }, (_, k) => r[k] || ' ').join(' | ') + ' |'; out.push('', row(rows[0]), '|' + ' --- |'.repeat(n), ...rows.slice(1).map(row), '');
+    } else if (L[i].includes('|') && sep(L[i + 1] || '')) { out.push('', wrap(L[i]), wrap(L[i + 1])); i += 2; while (i < L.length && L[i].includes('|')) out.push(wrap(L[i++])); i--; out.push(''); }
+    else out.push(L[i]);
+  }
+  const { blocks } = readMd(out.join('\n'), 1);
+  for (const b of blocks) if (b.rows) { const n = Math.max(...b.rows.map(r => r.length)); b.rows.forEach((r, i) => { while (r.length < n) r.push({ th: i ? 0 : 1, cs: 1, rs: 1, blocks: [] }); }); }
+  return blocks;
 }
 
 /* ---------- PDF：把定位文字還原成段落、標題、圖表 ---------- */

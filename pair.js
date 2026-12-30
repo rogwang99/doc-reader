@@ -42,7 +42,7 @@ function pairing(root) {
   const clear = () => { on.forEach(e => e.classList.remove('me', 'hl')); on = []; from = ''; };
   const mark = (list, me) => { for (const x of list) { const box = x.closest('.has'), side = x.closest('.tr,.src'); if (box) for (const y of box.querySelectorAll('.x')) if (y.dataset.q === x.dataset.q) { const same = side.contains(y); if (same && !me) continue; y.classList.add(same ? 'me' : 'hl'); on.push(y); } } };
   root.addEventListener('click', e => {
-    if (body.dataset.lang !== 'both' || body.dataset.edit || e.target.closest('a,summary,button')) return;
+    if (body.dataset.lang !== 'both' || body.dataset.edit || body.dataset.md || e.target.closest('a,summary,button')) return;
     const s = getSelection(); if (s && !s.isCollapsed) return;
     const x = e.target.closest('.has .x'), was = x && /\b(me|hl)\b/.test(x.className); clear();
     if (x && !was) { mark([x], true); from = 'tap'; }
@@ -69,7 +69,7 @@ function domRuns(root) {               // 編輯框的內容 → runs
       if (c.nodeType !== 1) continue; const T = c.tagName, g = { ...f }, w = c.style?.fontWeight;
       if (T === 'BR') { out.push({ ...f, s: '\n' }); continue; }
       if (/^(DIV|P|LI)$/.test(T) && out.length && !out[out.length - 1].s.endsWith('\n')) out.push({ ...f, s: '\n' });
-      if (T === 'B' || T === 'STRONG' || w === 'bold' || +w >= 600) g.b = 1; if (T === 'I' || T === 'EM') g.i = 1; if (T === 'SUP') g.sup = 1; if (T === 'SUB') g.sub = 1;
+      if (T === 'B' || T === 'STRONG' || w === 'bold' || +w >= 600) g.b = 1; if (T === 'I' || T === 'EM') g.i = 1; if (T === 'SUP') g.sup = 1; if (T === 'SUB') g.sub = 1; if (T === 'U') g.u = 1; if (/^(S|DEL|STRIKE)$/.test(T)) g.x = 1;
       if (T === 'A' && /^(https?:|mailto:)/i.test(c.getAttribute('href') || '')) g.href = c.getAttribute('href');
       go(c, g);
     }

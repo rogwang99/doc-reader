@@ -225,7 +225,7 @@
   const english = bs => { let e = 0, a = 0; for (const u of units(bs)) { const n = plain(u.runs).length; a += n; if (u.en) e += n; } return a && e / a > .15; };
 
   /* ---------- 呈現 ---------- */
-  const spans = (runs, box) => { for (const r of runs) { let n = document.createTextNode(r.s); if (r.s.includes('\n')) { n = document.createDocumentFragment(); r.s.split('\n').forEach((s, i) => { if (i) n.append(el('br')); n.append(s); }); } for (const [k, t] of [['b', 'strong'], ['i', 'em'], ['sup', 'sup'], ['sub', 'sub']]) if (r[k]) { const w = el(t); w.append(n); n = w; } if (r.href) { const a = el('a'); a.href = r.href; a.target = '_blank'; a.rel = 'noopener'; a.append(n); n = a; } box.append(n); } return box; };
+  const spans = (runs, box) => { for (const r of runs) { let n = document.createTextNode(r.s); if (r.s.includes('\n')) { n = document.createDocumentFragment(); r.s.split('\n').forEach((s, i) => { if (i) n.append(el('br')); n.append(s); }); } for (const [k, t] of [['b', 'strong'], ['i', 'em'], ['sup', 'sup'], ['sub', 'sub'], ['u', 'u'], ['x', 's']]) if (r[k]) { const w = el(t); w.append(n); n = w; } if (r.href) { const a = el('a'); a.href = r.href; a.target = '_blank'; a.rel = 'noopener'; a.append(n); n = a; } box.append(n); } return box; };
   const sents = (runs, box) => { let i = 0; while (i < runs.length) { let j = i; while (j < runs.length && runs[j].q === runs[i].q) j++; const x = spans(runs.slice(i, j), el('span', 'x')); x.dataset.q = runs[i].q; box.append(x); i = j; } return box; };
   function fill(e, u) {
     e.classList.toggle('has', !!u.tr); const k = [];
@@ -233,7 +233,7 @@
     if (u.tr) { const t = sents(t0, el('span', 'tr')); t.lang = zh ? 'en' : 'zh-Hant'; zh ? k.push(t) : k.unshift(t); k[1].classList.add('b'); }      // 對照時一律中文在上
     e.replaceChildren(...k); return e;
   }
-  const nodes = new Map(), owner = new WeakMap();      // owner：畫面元素 → 區塊或表格儲存格，編輯時用
+  const figs = new WeakMap(), nodes = new Map(), owner = new WeakMap();      // owner：畫面元素 → 區塊或表格儲存格，編輯時用
   const reg = (e, u) => { nodes.set(u.id, e); owner.set(e, { u }); return fill(e, u); };
   const norm = s => (s || '').replace(/\s+/g, ' ').trim();
   const isTop = b => b.title && norm(plain(b.runs)) === norm(cur.title);
@@ -246,7 +246,7 @@
       else if (b.t === 'q') { const q = el('blockquote'); q.append(reg(el('p'), b)); out.append(q); }
       else if (b.t === 'li') { if (!list) { list = el('div', 'list'); list.setAttribute('role', 'list'); out.append(list); } const l = el('div', 'li'); l.setAttribute('role', 'listitem'); l.style.setProperty('--d', b.d); l.append(el('span', 'mk', b.mk), reg(el('div'), b)); list.append(l); }
       else if (b.t === 'code') { const e = el('pre', '', b.s); owner.set(e, { u: b }); out.append(e); }
-      else if (b.t === 'img') { const f = el('figure'), i = el('img'); i.src = b.src; i.width = b.w; i.height = b.h; i.alt = '文件中的圖片'; i.loading = 'lazy'; f.append(i); owner.set(f, { u: b }); out.append(f); }
+      else if (b.t === 'img') { let f = figs.get(b); if (f && !cell) { f.firstChild.width = b.w; f.firstChild.height = b.h; out.append(f); continue; } f = el('figure'); if (!cell) figs.set(b, f); const i = el('img'); i.src = b.src; i.width = b.w; i.height = b.h; i.alt = '文件中的圖片'; i.loading = 'lazy'; f.append(i); owner.set(f, { u: b }); out.append(f); }
       else if (b.t === 'page' && b.slide) out.append(el('div', 'pg', `投影片 ${b.n}`));
       else if (b.t === 'page') { const p = el('div', 'pg'), x = el('button', 'lnk', `第 ${b.n} 頁，看原頁`); x.onclick = () => origPage(p, x, b.n); p.append(x); out.append(p); }
       else if (b.t === 'table') {
@@ -275,7 +275,7 @@
   }
   function drawToc() { const box = $('doc').querySelector('.toc .tl'); if (box) box.replaceChildren(...toc()); }
   function show(d, stay) {
-    if (!stay) endEdit();
+    if (!stay) { endEdit(); endMd(); }
     if (cur !== d) stopTr(); cur = d; nodes.clear(); ls.set('last', d.id); if (location.hash !== '#read') location.hash = 'read';
     if (!d.dir) { if (count(d.blocks)[1]) d.dir = 'en'; else setDir(d); }
     const doc = $('doc'); doc.replaceChildren();
@@ -323,13 +323,13 @@
   }
 
   /* ---------- 翻譯 ---------- */
-  const TAG = ['b', 'i', 'sup', 'sub'];
+  const TAG = ['b', 'i', 'sup', 'sub', 'u', 'x'];
   const enc = runs => { const every = k => runs.every(r => r[k] || !r.s.trim()); const skip = { b: every('b'), i: every('i') }; return runs.map(r => TAG.reduce((s, k) => r[k] && !skip[k] && r.s.trim() ? `<${k}>${s}</${k}>` : s, r.s.replace(/\n/g, ' '))).join(''); };
   // 每句前加 ⟦編號⟧，譯文帶回同樣的編號，就能逐句對應
   const encS = runs => { const c = cutRuns(runs), n = c[c.length - 1]?.q || 0; if (!n) return enc(runs); const o = []; for (let q = 0; q <= n; q++) o.push(`⟦${q + 1}⟧` + enc(c.filter(r => r.q === q))); return o.join(''); };
   function dec(s, src, en) {
     const f = {}, out = [], base = {}; let q; for (const k of ['b', 'i']) if (src.every(r => r[k] || !r.s.trim())) base[k] = 1;
-    for (const p of s.trim().split(/(<\/?(?:b|i|sup|sub)>|\s*⟦\d+⟧\s*)/)) { const k = /⟦(\d+)⟧/.exec(p); if (k) { if (out.length && en) out[out.length - 1].s += ' '; q = +k[1] - 1; continue; } const m = /^<(\/?)(b|i|sup|sub)>$/.exec(p); if (m) f[m[2]] = m[1] ? 0 : 1; else if (p) out.push({ ...base, ...Object.fromEntries(Object.entries(f).filter(x => x[1])), s: p, ...(q != null ? { q } : {}) }); }
+    for (const p of s.trim().split(/(<\/?(?:b|i|sup|sub|u|x)>|\s*⟦\d+⟧\s*)/)) { const k = /⟦(\d+)⟧/.exec(p); if (k) { if (out.length && en) out[out.length - 1].s += ' '; q = +k[1] - 1; continue; } const m = /^<(\/?)(b|i|sup|sub|u|x)>$/.exec(p); if (m) f[m[2]] = m[1] ? 0 : 1; else if (p) out.push({ ...base, ...Object.fromEntries(Object.entries(f).filter(x => x[1])), s: p, ...(q != null ? { q } : {}) }); }
     return tidy(out);
   }
   function apply(d, map, text, last) {
@@ -380,7 +380,7 @@
             const q = `你是專業譯者，${d.dir === 'zh' ? '把中文文件逐段譯成自然、專業的書面英文' : '把英文文件逐段譯成台灣慣用的正體中文，語句自然'}，意思完整，不增刪內容。
 規則：
 1. 每段開頭都有 @@編號@@。輸出時每段同樣以 @@編號@@ 開頭，後面接該段譯文，編號與段數必須一致，不合併、不省略。
-2. 保留 <b> <i> <sup> <sub> 標籤於對應文字。文獻引用（如 Smith et al., 2020、[12]）、數字、公式、變數、網址、人名與產品名保留原文。
+2. 保留 <b> <i> <sup> <sub> <u> <x> 標籤於對應文字。文獻引用（如 Smith et al., 2020、[12]）、數字、公式、變數、網址、人名與產品名保留原文。
 3. ${d.dir === 'zh' ? '譯文只用英文與半形標點，人名用漢語拼音或文中已有的英文名。' : '專業術語第一次出現可在譯名後以全形括號附英文縮寫。'}統一使用下列譯名：
 ${d.gloss || '（無）'}
 4. 有些段落在每句前標了 ⟦1⟧、⟦2⟧ 等句子編號。譯文中對應的句子前要放同樣的編號，依序排列，一個都不能少，也不要自己新增。
@@ -459,7 +459,12 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   addEventListener('dragenter', e => { e.preventDefault(); drag++; $('drop').classList.add('over'); });
   addEventListener('dragleave', () => { if (--drag <= 0) { drag = 0; $('drop').classList.remove('over'); } });
   addEventListener('dragover', e => e.preventDefault());
-  addEventListener('drop', e => { e.preventDefault(); drag = 0; $('drop').classList.remove('over'); loadMany([...e.dataTransfer.files]); });
+  addEventListener('drop', e => { e.preventDefault();
+    if (mx) { drag = 0; const im = [...e.dataTransfer.files].filter(isImg); return im.length ? mdImgs(im) : stat('編輯時只能拖入圖片，要開新文件請先按「完成」'); }
+    if (B.dataset.edit) {              // 編輯時拖圖片進來：插在放下的位置下方
+      const im = [...e.dataTransfer.files].filter(isImg); drag = 0; if (!im.length) return stat('編輯時只能拖入圖片，要開新文件請先按「完成」');
+      if (!$('ed').contains(e.target)) { ed && (commit(), closeEd()); document.elementFromPoint(e.clientX, e.clientY)?.click(); } if (!ed) return stat('請把圖片放在某一段文字上'); return insertImg(im);
+    } drag = 0; $('drop').classList.remove('over'); loadMany([...e.dataTransfer.files]); });
 
   /* ---------- Google 雲端硬碟 ---------- */
   const GD = 'Google Drive', APP = 'application/vnd.google-apps.', OX = 'application/vnd.openxmlformats-officedocument.';
@@ -540,7 +545,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     if (!B.dataset.edit) return; if (ed) { commit(); closeEd(); }
     delete B.dataset.edit; $('edbar').hidden = true; $('bedit').textContent = '編輯'; $('bedit').classList.remove('on'); $('bedit').setAttribute('aria-pressed', false);
   }
-  const closeEd = () => { ed = null; $('ed').hidden = true; $('edbar').hidden = !B.dataset.edit; $('doc').querySelectorAll('.sel').forEach(e => e.classList.remove('sel')); };
+  const closeEd = () => { clearTimeout(liveT); ed = null; $('ed').hidden = true; $('edbar').hidden = !B.dataset.edit; $('doc').querySelectorAll('.sel').forEach(e => e.classList.remove('sel')); };
   const elOf = u => { for (const e of $('doc').querySelectorAll('p,h1,h2,h3,h4,h5,.li>div,figure,pre')) if (owner.get(e)?.u === u) return e; return null; };
   function snap() { undo.push([cloneBlocks(cur.blocks), cur.edited, cur.rev]); if (undo.length > 60) undo.shift(); $('edundo').disabled = false; }
   function changed(u) { cur.edited = cur.rev = Date.now(); redraw(u); save(); }
@@ -554,12 +559,13 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     ed = o; const { u } = o, txt = textual(u), f = $('edf'); f.replaceChildren(); o.f = {};
     if (txt) for (const k of cur.dir === 'zh' ? ['src', 'tr'] : ['tr', 'src']) {
       const w = el('div'), b = el('b', '', FIELD[k]()), d = el('div', 'fld'); d.contentEditable = 'true'; d.setAttribute('role', 'textbox'); d.setAttribute('aria-multiline', 'true'); d.setAttribute('aria-label', FIELD[k]()); d.spellcheck = false;
-      spans(bare(k === 'src' ? u.runs : u.tr), d); d.onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
-      d.onfocus = () => o.last = k; w.append(b, d); f.append(w); o.f[k] = d;
+      spans(bare(k === 'src' ? u.runs : u.tr), d); d.onpaste = e => { e.preventDefault(); const im = [...e.clipboardData.files].filter(isImg); if (im.length) return insertImg(im); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
+      d.onfocus = () => o.last = k; d.oninput = live; w.append(b, d); f.append(w); o.f[k] = d;
     } else if (u.t === 'code') { const t = el('textarea', 'fld'); t.value = u.s; t.setAttribute('aria-label', '內容'); f.append(t); o.f.code = t; }
     $('edt').textContent = o.cell ? '編輯儲存格' : txt ? '編輯段落' : u.t === 'img' ? '圖片' : u.t === 'table' ? '表格' : '編輯內容';
     $('edk').hidden = !txt || !!o.cell; if (txt) $('edk').value = TYPE(u);
-    $('edh').textContent = txt ? '選取文字按 Ctrl 或 ⌘ 加 B 可設粗體。清空譯文就會變回未翻譯，可以重翻。點別段會自動儲存。' : '';
+    $('edh').textContent = txt ? '選取文字按 Ctrl 或 ⌘ 加 B 可設粗體，也可以直接貼上圖片。清空譯文就會變回未翻譯，可以重翻。點別段會自動儲存。' : '';
+    $('edsave').textContent = '儲存'; $('ednext').hidden = !txt && u.t !== 'code';
     ops(o); $('ed').hidden = false; $('edbar').hidden = true; $('edsave').hidden = !txt && u.t !== 'code';
     const e = o.cell ? [...$('doc').querySelectorAll('td,th')].find(x => owner.get(x)?.cell === o.cell) : elOf(u);
     $('doc').querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
@@ -571,17 +577,41 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
       const odd = table.rows.some(r => r.some(c => c.rs > 1)), i = table.rows.indexOf(row);
       add('下方加一列', () => tableOp(() => table.rows.splice(i + 1, 0, row.map(c => ({ th: 0, cs: c.cs, rs: 1, blocks: [] })))), odd);
       add('刪除這一列', () => tableOp(() => { table.rows.splice(i, 1); if (!table.rows.length) { const [a, k] = locate(table); a.splice(k, 1); } }), odd);
+      add('插入圖片', () => pickImg(f => insertImg(f)));
+      add('用 Markdown 編輯整個表格', () => mdBox(table), table.rows.some(r => r.some(c => c.cs > 1 || c.rs > 1 || c.blocks.some(b => !b.runs))));
       add('刪除整個表格', () => tableOp(() => { const [a, k] = locate(table); a.splice(k, 1); })); return;
     }
     const [bs, i] = locate(u) || [cur.blocks, 0], prev = before(bs, i), T = textual(u);
-    if (T) { add('與上一段合併', merge, !textual(prev)); add('從游標處分段', split); add('下方新增一段', insert); }
+    if (T) { add('與上一段合併', merge, !textual(prev)); add('從游標處分段', split); add('下方新增一段', insert); add('插入圖片', () => pickImg(f => insertImg(f))); add('插入表格（Markdown）', () => mdBox()); }
+    if (u.t === 'img') { sizes(o, add); add('更換圖片', () => pickImg(f => swapImg(f[0]))); add('下方再插入圖片', () => pickImg(f => insertImg(f))); add('下方新增一段', insert); add('插入表格（Markdown）', () => mdBox()); }
     add('上移', () => move(-1), !prev); add('下移', () => move(1), !after(bs, i)); add('刪除', remove);
+  }
+  /* 圖片：從檔案、貼上或拖放加入，統一轉成 PNG/JPEG 存進文件 */
+  let onImg = null;
+  const pickImg = fn => { onImg = fn; $('edimg').value = ''; $('edimg').click(); };
+  $('edimg').onchange = e => { const f = [...e.target.files]; if (f.length && (ed || mx)) onImg?.(f); };
+  const isImg = f => /^image\//.test(f.type) || /\.(png|jpe?g|gif|webp|bmp|svg|avif|heic)$/i.test(f.name);
+  async function readImg(f) { const b = await normImg(await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); })); if (!b) throw new Error(`瀏覽器無法讀取「${f.name || '這張圖片'}」，請先轉成 JPG 或 PNG`); return b; }
+  async function insertImg(files) {
+    const o = ed, list = []; stat('加入圖片中', .5);
+    try { for (const f of files) list.push(await readImg(f)); } catch (e) { return fail(e); }
+    if (ed !== o) return stat(''); const put = (bs, i) => { bs.splice(i, 0, ...list); return list[list.length - 1]; };
+    if (o.cell) { snap(); commit(1); put(o.cell.blocks, o.cell.blocks.length); closeEd(); changed(list[0]); edit({ u: list[list.length - 1] }); }
+    else restruct(u => { const [bs, i] = locate(u); return put(bs, i + 1); });
+    stat(`已插入 ${list.length} 張圖片`);
+  }
+  async function swapImg(f) { const o = ed; try { const n = await readImg(f); if (ed !== o) return; restruct(u => { const w = u.w; delete u.nw; delete u.nh; Object.assign(u, n, { nw: n.w, nh: n.h, w, h: Math.round(n.h * w / n.w) }); return u; }); stat('已更換圖片'); } catch (e) { fail(e); } }
+  function sizes(o, add) {              // 寬度以內文欄寬為準
+    const { u } = o, full = 800; for (const p of [25, 50, 75, 100]) { add(`寬度 ${p}%`, () => restruct(x => { x.nw ||= x.w; x.nh ||= x.h; x.w = Math.round(full * p / 100); x.h = Math.round(x.nh * x.w / x.nw); return x; })); $('edops').lastChild.setAttribute('aria-pressed', Math.min(100, Math.round(u.w / full * 100)) === p); }
   }
   const real = b => b && b.t !== 'page';
   const before = (bs, i) => { while (--i >= 0) if (real(bs[i])) return bs[i]; return null; }, after = (bs, i) => { while (++i < bs.length) if (real(bs[i])) return bs[i]; return null; };
+  // 打字時，文章裡那一段同步更新；按取消就畫回原樣
+  let liveT; const live = () => { clearTimeout(liveT); liveT = setTimeout(() => { if (!ed?.f?.src) return; const e = nodes.get(ed.u.id), tr = domRuns(ed.f.tr), runs = domRuns(ed.f.src); if (e?.isConnected) fill(e, { ...ed.u, runs: runs.length ? runs : tr, tr: runs.length && tr.length ? tr : null }); }, 80); };
   const same = (a, b) => JSON.stringify(bare(a)) === JSON.stringify(bare(b));
   // 把面板內容寫回區塊；有變動才留復原點。structural 表示後面還要改結構，先不重畫
   function commit(structural) {
+    if (ed.md) return ed.box.value.trim() !== ed.md.trim() && applyMd();
     const { u, f, cell } = ed; let hit = false; const pre = () => { if (!hit && !structural) snap(); hit = true; };
     if (u.t === 'code') { if (f.code.value !== u.s) { pre(); u.s = f.code.value; } }
     else if (textual(u)) {
@@ -597,6 +627,23 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
       else if (!u.runs.length && u.tr) { u.runs = bare(u.tr); delete u.tr; u.en = needs(u); }
     }
     if (hit && !structural) changed(u); return hit;
+  }
+  /* 用 Markdown 新增內容，或改寫整個表格 */
+  const MD = '| 欄位一 | 欄位二 | 欄位三 |\n| --- | --- | --- |\n| 內容 | 內容 | 內容 |\n| 內容 | 內容 | 內容 |';
+  function mdBox(table) {
+    const at = table || ed.u; commit(); closeEd(); if (!locate(at)) return;
+    const box = el('textarea', 'fld'), prev = el('div', 'prev'), w1 = el('div'), w2 = el('div'); box.value = table ? toMd({ blocks: [table] }, 'src').trim() : MD; box.spellcheck = false; box.setAttribute('aria-label', 'Markdown 內容');
+    ed = { u: at, table, box, md: box.value }; w1.append(el('b', '', 'Markdown'), box); w2.append(el('b', '', '預覽'), prev); $('edf').replaceChildren(w1, w2);
+    const show1 = () => { const d = el('div'), bs = userMd(box.value); build(bs, d); nodes.delete(undefined); d.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); prev.replaceChildren(...(bs.length ? d.childNodes : [el('p', 'note', '還沒有內容')])); }; let t; box.oninput = () => { clearTimeout(t); t = setTimeout(show1, 150); }; show1();
+    $('edt').textContent = table ? '用 Markdown 編輯表格' : '插入 Markdown'; $('edk').hidden = true; $('edops').replaceChildren(); $('edsave').hidden = false; $('edsave').textContent = table ? '儲存' : '插入'; $('ednext').hidden = true;
+    $('edh').textContent = '直線 | 分欄，第二行的 --- 分隔標題列，格子內換行用 <br>。也可以直接貼上 Excel 或 Google 試算表的儲存格，或寫標題（##）、清單（-）、粗體（**文字**）。';
+    $('ed').hidden = false; $('edbar').hidden = true; box.focus({ preventScroll: true }); if (!table) box.select(); $('ed').scrollTop = 0;
+    const e = table ? [...$('doc').querySelectorAll('table')].find(x => owner.get(x.querySelector('td,th'))?.table === table) : elOf(at); if (e) { e.classList.add('sel'); scrollBy(0, e.getBoundingClientRect().top - 30); }
+  }
+  function applyMd() {
+    const { u, table, box } = ed, bs = userMd(box.value); if (!bs.length || !locate(u)) return false;
+    snap(); let id = nextId(); for (const x of units(bs)) { x.id = id++; x.en = needs(x); } if (table) carry([table], bs);
+    const [a, i] = locate(u); a.splice(table ? i : i + 1, table ? 1 : 0, ...bs); changed([...units(bs)][0]); return true;
   }
   function retype(u, t) {
     for (const k of ['title', 'l', 'd', 'mk', 'k']) delete u[k];
@@ -629,25 +676,101 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     if (!B.dataset.edit || e.target.closest('.pg,.toc,[data-live]')) return; e.preventDefault();
     for (let x = e.target; x && x !== $('doc'); x = x.parentElement) {
       if (x.classList.contains('li')) x = x.lastChild; const o = owner.get(x); if (!o) { if (x.tagName === 'H1') { store('meta', 'get', cur.id).then(m => m && manage(m)); return; } continue; }
-      const td = x.closest('td,th'), c = td && owner.get(td); return edit(c ? { ...c, u: o.u || c.cell.blocks.find(textual) } : { u: o.u });
+      const td = o.u?.t !== 'img' && x.closest('td,th'), c = td && owner.get(td); return edit(c ? { ...c, u: o.u || c.cell.blocks.find(textual) } : { u: o.u });
     }
   });
   $('bedit').onclick = () => B.dataset.edit ? endEdit() : startEdit();
-  $('edend').onclick = endEdit; $('edundo').onclick = undoLast; $('edx').onclick = () => { const { u } = ed; closeEd(); if (textual(u) && !u.runs.length && !u.tr && locate(u)) undoLast(); };
-  $('edsave').onclick = () => { const o = ed; stat(!commit() ? '沒有變動' : o.stale ? '已儲存。原文改了，記得看看譯文要不要一起改' : '已儲存'); closeEd(); };
+  $('edend').onclick = endEdit; $('edundo').onclick = undoLast; $('edx').onclick = () => { const { u, md } = ed; clearTimeout(liveT); if (!md && textual(u) && nodes.get(u.id)?.isConnected) fill(nodes.get(u.id), u); closeEd(); if (!md && textual(u) && !u.runs.length && !u.tr && locate(u)) undoLast(); };
+  $('edsave').onclick = () => { const o = ed; if (o.md) { if (o.table && o.box.value.trim() === o.md.trim()) { closeEd(); return stat('沒有變動'); } if (!applyMd()) return stat('還沒有可以插入的內容'); closeEd(); return stat(o.table ? '已儲存' : '已插入'); } stat(!commit() ? '沒有變動' : o.stale ? '已儲存。原文改了，記得看看譯文要不要一起改' : '已儲存'); closeEd(); };
   $('ednext').onclick = () => {
     const list = []; (function go(bs, c) { for (const b of bs) if (b.rows) b.rows.forEach(r => r.forEach(x => go(x.blocks, { cell: x, row: r, table: b }))); else if (b.runs || b.t === 'code') list.push({ ...c, u: b }); })(cur.blocks, {});
     const i = list.findIndex(x => x.u === ed.u), n = list[i + 1]; if (!n || i < 0) { commit(); closeEd(); return stat('已經是最後一段'); } edit(n);
   };
-  $('ed').onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('ednext').click(); } else if (e.key === 'Escape') { e.stopPropagation(); $('edx').click(); } };
+  $('ed').onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $(ed?.md ? 'edsave' : 'ednext').click(); } else if (e.key === 'Escape') { e.stopPropagation(); $('edx').click(); } };
   document.addEventListener('keydown', e => { if (B.dataset.edit && !ed && !e.shiftKey && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && undo.length) { e.preventDefault(); undoLast(); } });
+
+  /* ---------- Markdown 全文編輯（左寫右看） ---------- */
+  let mx = null, mxT, mxS;             // mx：{ start 進來時的內容, base 合併基準, refs, tr, pos, ys }
+  // 左側上色與行號：疊在透明文字的輸入框後面，只重畫有變的行
+  let rows = []; const kind = (s, code) => code || /^```/.test(s) ? 'c' : /^#{1,6}\s/.test(s) ? 'h' : /^>/.test(s) ? 'q' : '';
+  function paint() {
+    const L = $('mdt').value.split('\n'), box = $('mdc'); let code = 0; const K = L.map(s => { const f = /^```/.test(s), k = kind(s, code); if (f) code = !code; return k + '\n' + s; });
+    let a = 0, z = 0; const n = rows.length, m = K.length; while (a < n && a < m && rows[a] === K[a]) a++; while (z < n - a && z < m - a && rows[n - 1 - z] === K[m - 1 - z]) z++;
+    for (let i = n - a - z; i > 0; i--) box.children[a].remove(); const f = document.createDocumentFragment();
+    for (let i = a; i < m - z; i++) { const k = K[i].slice(0, K[i].indexOf('\n')), d = el('div', k); if (k === 'c' || !L[i]) d.textContent = L[i] || '\u200b'; else for (const p of L[i].split(/(<\/?\w+\s*\/?>|\*{1,3}|~~|!?\[[^\]]*\]\([^)]*\)|^\s*(?:[-*+]|\d+[.)])(?=\s)|(?<!\\)\|)/)) if (p) d.append(/^(<|\*|~~|!?\[|\s*[-+]$|\s*\d+[.)]$|\|)/.test(p) ? el('i', '', p) : p); f.append(d); }
+    box.insertBefore(f, box.children[a] || null); rows = K; box.style.width = $('mdt').clientWidth + 'px'; slide();
+  }
+  const slide = () => { $('mdc').style.transform = `translateY(${-$('mdt').scrollTop}px)`; }; $('mdt').addEventListener('scroll', slide, { passive: true });
+  const wide = () => matchMedia('(min-width:861px)').matches;
+  $('mdopen').onclick = () => {
+    if (ed) { commit(); closeEd(); } const at = [...nodes].find(([, e]) => e.getBoundingClientRect().bottom > 60)?.[0]; endEdit();
+    mx = { start: cur.blocks, was: [cur.edited, cur.rev], base: cur.blocks, refs: { img: [], tbl: [] }, tr: 0 }; $('mdl').hidden = !count(cur.blocks)[1]; $('mdl').value = 'src';
+    for (const b of $('mdtool').children) b.disabled = false; $('mdh').hidden = $('mdt').hidden = $('mdcw').hidden = false; $('mdt').value = mdDoc(cur.blocks, 0, mx.refs); mdMode(wide() ? 'both' : 'edit'); $('mds').textContent = '會自動儲存'; measure();
+    const u = at && [...units(cur.blocks)].find(x => x.id === at), i = u ? cur.blocks.findIndex(b => b === u || (b.rows && locate(u, [b]))) : 0; $('mdt').scrollTop = Math.max(0, (mx.ys[Math.max(0, i)] || 0) - 20); $('mdt').focus({ preventScroll: true }); $('mdt').setSelectionRange(mx.pos[Math.max(0, i)] || 0, mx.pos[Math.max(0, i)] || 0); follow();
+  };
+  function mdMode(v) { B.dataset.md = v; for (const b of $('mdv').children) b.setAttribute('aria-pressed', b.dataset.m === v); R.style.setProperty('--mh', $('mdh').offsetHeight + 'px'); }
+  $('mdv').onclick = e => { const v = e.target.dataset.m; if (!v) return; applyMx(); mdMode(v); measure(); follow(); };
+  addEventListener('resize', () => { if (!mx) return; if (!wide() && B.dataset.md === 'both') mdMode('edit'); else mdMode(B.dataset.md); measure(); });
+  function applyMx() {                 // 文字 → 區塊 → 右側預覽
+    clearTimeout(mxT); if (!mx) return; const text = $('mdt').value; if (text === mx.done) return; let r;
+    if (mx.tr) {                       // 譯文：段數要和原文一樣，才能一段對一段
+      const now = [...units(mdParse(text, mx.refs).filter(b => !b.rows || plainTable(b)))], next = cloneBlocks(mx.base), old = [...units(next.filter(b => !b.rows || plainTable(b)))].filter(u => u.runs.length);
+      if (now.length !== old.length) { $('mds').textContent = `譯文要和原文段數相同（原文 ${old.length} 段，現在 ${now.length} 段），調整好才會儲存`; return; }
+      old.forEach((u, i) => { if (!same(now[i].runs.map(x => u.t === 'h' ? { ...x, b: 0 } : x), (u.tr || u.runs).map(x => u.t === 'h' ? { ...x, b: 0 } : x))) { u.tr = now[i].runs; u.en = 1; } }); r = { blocks: next, stale: 0 };
+    } else r = mdMerge(mx.base, text, mx.refs, needs, carry);
+    if (!r.blocks.length) { $('mds').textContent = '內容是空的，不會儲存'; return; }
+    mx.done = text; cur.blocks = r.blocks; cur.edited = cur.rev = Date.now(); const y = scrollY; show(cur, 1); scrollTo(0, y); measure();
+    $('mds').textContent = r.stale ? `${r.stale} 段原文改了，譯文可能要一起改` : '儲存中'; clearTimeout(mxS); mxS = setTimeout(async () => { if (await save(cur) && mx) $('mds').textContent = r.stale ? `已自動儲存。${r.stale} 段原文改了，譯文可能要一起改` : '已自動儲存'; }, 900);
+  }
+  $('mdt').oninput = () => { paint(); clearTimeout(mxT); mxT = setTimeout(() => { applyMx(); follow(); }, 250); };
+  // 量出每一段在左側的高度與右側的位置，用來同步捲動
+  function measure() {
+    paint();
+    const t = $('mdt'), m = $('mdm'), s = t.value, cs = getComputedStyle(t); let at = 0; mx.pos = cur.blocks.map(b => { const k = mdBlock(b, mx.tr, mx.refs).slice(0, 28), i = k ? s.indexOf(k, at) : -1; if (i >= 0) at = i + 1; return i >= 0 ? i : at; });
+    m.style.font = cs.font; m.style.lineHeight = cs.lineHeight; m.style.padding = cs.padding; m.style.width = t.clientWidth + 'px'; const f = document.createDocumentFragment(), marks = []; let p = 0;
+    for (const i of mx.pos) { const q = Math.max(p, i); f.append(s.slice(p, q)); const x = el('span'); f.append(x); marks.push(x); p = q; } f.append(s.slice(p)); m.replaceChildren(f); mx.ys = marks.map(x => x.offsetTop); m.replaceChildren();
+    const E = new Map(); for (const e of $('doc').querySelectorAll('p,h1,h2,h3,h4,h5,.li>div,figure,pre,td,th')) { const o = owner.get(e), b = o?.table || o?.u; if (b && !E.has(b)) E.set(b, e); } mx.els = cur.blocks.map(b => E.get(b) || null);
+  }
+  let lead = 'text';
+  const pairs = () => { const o = []; mx.els.forEach((e, i) => { if (e?.isConnected) o.push([mx.ys[i], e.getBoundingClientRect().top + scrollY]); }); return o; };
+  const lerp = (P, x, a, b) => { let i = 0; while (i + 1 < P.length && P[i + 1][a] <= x) i++; const p = P[i], q = P[i + 1]; if (!p) return 0; if (!q || q[a] === p[a]) return p[b] + (x - p[a]); return p[b] + (q[b] - p[b]) * Math.max(0, Math.min(1, (x - p[a]) / (q[a] - p[a]))); };
+  function follow() { if (!mx || B.dataset.md !== 'both') return; const P = pairs(); if (P.length) { const y = $('mdt').scrollTop; scrollTo(0, y < 8 ? 0 : lerp(P, y + 60, 0, 1) - $('mdh').offsetHeight - 60); } }
+  $('mdt').addEventListener('scroll', () => { if (lead === 'text') follow(); }, { passive: true });
+  addEventListener('scroll', () => { if (!mx || B.dataset.md !== 'both' || lead !== 'doc') return; const P = pairs(); if (P.length) $('mdt').scrollTop = scrollY < 8 ? 0 : lerp(P, scrollY + $('mdh').offsetHeight + 60, 1, 0) - 60; }, { passive: true });
+  for (const k of ['pointerenter', 'focus', 'touchstart']) $('mdt').addEventListener(k, () => lead = 'text', { passive: true }); for (const k of ['pointerenter', 'touchstart']) $('view').addEventListener(k, () => { if (mx) lead = 'doc'; }, { passive: true });
+  $('doc').addEventListener('click', e => {      // 點右側預覽，左側跳到那一段
+    if (!mx || e.target.closest('.pg,.toc,summary,[data-live]')) return; e.preventDefault(); let i = -1; const x = e.target; mx.els.forEach((n, k) => { if (n && (n.contains(x) || (n.matches('td,th') && n.closest('table').contains(x)) || n.parentElement === x.closest('.li'))) i = k; }); if (i < 0) return;
+    if (B.dataset.md === 'view') mdMode(wide() ? 'both' : 'edit'), measure(); lead = 'text'; const t = $('mdt'); t.focus({ preventScroll: true }); t.setSelectionRange(mx.pos[i], mx.pos[i]); t.scrollTop = Math.max(0, mx.ys[i] - 60);
+  });
+  const type = s => { const t = $('mdt'); t.focus({ preventScroll: true }); if (!document.execCommand('insertText', false, s)) { t.setRangeText(s, t.selectionStart, t.selectionEnd, 'end'); t.oninput(); } };
+  $('mdtool').onmousedown = e => e.preventDefault();
+  $('mdtool').onclick = e => {
+    const { w, p, i } = e.target.dataset, t = $('mdt'), a = t.selectionStart, b = t.selectionEnd, x = t.value.slice(a, b);
+    if (w) { type(w + (x || '文字') + w); if (!x) t.setSelectionRange(a + w.length, a + w.length + 2); }
+    else if (p) { const s = t.value.lastIndexOf('\n', a - 1) + 1; t.setSelectionRange(s, b); type(t.value.slice(s, b).split('\n').map(l => p + l.replace(/^(#+|-|>|\d+[.)])\s+/, '')).join('\n')); }
+    else if (i === 'u') { type(`<u>${x || '文字'}</u>`); if (!x) t.setSelectionRange(a + 3, a + 5); }
+    else if (i === 'link') { type(`[${x || '文字'}](https://)`); const e1 = t.selectionEnd - 1; t.setSelectionRange(e1, e1); }
+    else if (i === 'undo' || i === 'redo') { t.focus({ preventScroll: true }); document.execCommand(i); }
+    else if (i === 'table') type('\n\n' + MD + '\n\n'); else if (i === 'img') pickMd();
+  };
+  const pickMd = () => { onImg = mdImgs; $('edimg').value = ''; $('edimg').click(); };
+  async function mdImgs(files) { try { let s = ''; for (const f of files) { const n = mx.refs.img.push(await readImg(f)); s += `\n\n![圖片 ${n}](#圖${n})\n\n`; } type(s); } catch (e) { fail(e); } }
+  $('mdt').onpaste = e => {
+    const im = [...e.clipboardData.files].filter(isImg), s = e.clipboardData.getData('text/plain'); if (im.length && !mx.tr) { e.preventDefault(); return mdImgs(im); }
+    if (/\t/.test(s) && /\n/.test(s.trim())) { e.preventDefault(); type('\n\n' + mdDoc(userMd(s), 0, mx.refs) + '\n'); }
+  };
+  $('mdt').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && /^[bi]$/i.test(e.key)) { e.preventDefault(); $('mdtool').querySelector(`[data-w="${e.key.toLowerCase() === 'b' ? '**' : '*'}"]`).click(); } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); applyMx(); } };
+  $('mdl').onchange = () => { const v = $('mdl').value === 'tr' ? 1 : 0; applyMx(); if ($('mdt').value !== mx.done && mx.done != null && mx.tr) { $('mdl').value = 'tr'; return; } mx.base = cur.blocks; mx.tr = v; for (const b of $('mdtool').querySelectorAll('[data-p],[data-i=table],[data-i=img]')) b.disabled = !!v; $('mdt').value = mdDoc(cur.blocks, v, mx.refs); mx.done = $('mdt').value; if (v && B.dataset.lang === 'src') setView('tb'); measure(); follow(); };
+  function endMd() { if (!mx) return; applyMx(); clearTimeout(mxS); const c = cur.blocks !== mx.start; mx = null; delete B.dataset.md; $('mdh').hidden = $('mdt').hidden = $('mdcw').hidden = true; if (c) save(cur); }
+  $('mddone').onclick = () => { const i = nodes.size && [...nodes].find(([, e]) => e.getBoundingClientRect().bottom > 80)?.[0]; endMd(); show(cur, 1); nodes.get(i)?.scrollIntoView(); stat('已儲存'); };
+  $('mdcancel').onclick = () => { if (cur.blocks === mx.start && $('mdt').value === mdDoc(mx.start, mx.tr, mx.refs)) return $('mddone').click(); if ($('mdcancel').dataset.sure) { clearTimeout(mxT); clearTimeout(mxS); cur.blocks = mx.start; [cur.edited, cur.rev] = mx.was; $('mdt').value = mx.done = mdDoc(mx.start, mx.tr = 0, mx.refs); mx.done = $('mdt').value; delete $('mdcancel').dataset.sure; $('mdcancel').textContent = '放棄修改'; const s = mx.start; mx = null; delete B.dataset.md; $('mdh').hidden = $('mdt').hidden = $('mdcw').hidden = true; cur.blocks = s; save(cur); show(cur, 1); return stat('已還原成編輯前的內容'); } $('mdcancel').dataset.sure = 1; $('mdcancel').textContent = '確定放棄？'; setTimeout(() => { delete $('mdcancel').dataset.sure; $('mdcancel').textContent = '放棄修改'; }, 4000); };
 
   const menu = on => { $('lm').hidden = !on; $('blang').setAttribute('aria-expanded', on); };
   $('blang').onclick = e => { e.stopPropagation(); menu($('lm').hidden); };
   $('lm').onclick = e => { const v = e.target.dataset.v; if (!v) return; const keep = [...nodes.values()].find(n => n.getBoundingClientRect().bottom > 40); setView(v); if (scrollY > 200) keep?.scrollIntoView(); menu(false); $('blang').focus({ preventScroll: true }); };
   document.addEventListener('click', e => { if (!$('lm').contains(e.target)) menu(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lm').hidden) { menu(false); $('blang').focus(); } });
-  const goHome = () => { endEdit(); stopTr(); stat(''); cur = null; $('view').hidden = $('bar').hidden = $('lm').hidden = true; $('home').hidden = false; $('doc').replaceChildren(); scrollTo(0, 0); recents(); };
+  const goHome = () => { endEdit(); endMd(); stopTr(); stat(''); cur = null; $('view').hidden = $('bar').hidden = $('lm').hidden = true; $('home').hidden = false; $('doc').replaceChildren(); scrollTo(0, 0); recents(); };
   $('bopen').onclick = () => { goHome(); if (location.hash === '#read') location.hash = ''; };
   addEventListener('hashchange', () => {        // 瀏覽器的上一頁、下一頁
     if (location.hash !== '#read') { if (cur) goHome(); } else if (!cur && ls.get('last')) openDoc(ls.get('last'));

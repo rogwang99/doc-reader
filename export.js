@@ -29,7 +29,7 @@ async function toPdf(doc, lang, tick) {
   tick('排版中，長文件約需半分鐘', .6);
   await new Promise(r => setTimeout(r, 60));
   const W = 483, col = { teal: '#0b4f6c', soft: '#555249' };
-  const txt = (runs, o) => ({ text: runs.map(r => ({ text: pdfText(r.s, o.cell ? 30 : o.half ? 40 : 70), bold: r.b ? true : undefined, sup: r.sup ? true : undefined, sub: r.sub ? true : undefined, link: r.href, color: r.href ? col.teal : undefined })), ...o });
+  const txt = (runs, o) => ({ text: runs.map(r => ({ text: pdfText(r.s, o.cell ? 30 : o.half ? 40 : 70), bold: r.b ? true : undefined, sup: r.sup ? true : undefined, sub: r.sub ? true : undefined, decoration: r.u ? 'underline' : r.x ? 'lineThrough' : undefined, link: r.href, color: r.href ? col.teal : undefined })), ...o });
   const bi = (b, lang, o, small) => {
     const L = layers(b, lang);
     if (lang === 'lr' && L.length > 1 && !o.cell) return { columns: L.map(([r]) => ({ width: 232, ...txt(r, { half: 1 }) })), columnGap: 18, ...o };
@@ -70,7 +70,7 @@ async function toPdf(doc, lang, tick) {
 
 async function toDocx(doc, lang) {
   const D = await lib('docx'), W = 9026;
-  const run = (r, o) => { const t = r.s.split('\n').map((s, i) => new D.TextRun({ text: s, break: i ? 1 : undefined, bold: !!r.b || undefined, italics: !!r.i || undefined, superScript: !!r.sup || undefined, subScript: !!r.sub || undefined, ...(r.href ? { style: 'Hyperlink' } : {}), ...o })); return r.href ? [new D.ExternalHyperlink({ link: r.href, children: t })] : t; };
+  const run = (r, o) => { const t = r.s.split('\n').map((s, i) => new D.TextRun({ text: s, break: i ? 1 : undefined, bold: !!r.b || undefined, italics: !!r.i || undefined, superScript: !!r.sup || undefined, subScript: !!r.sub || undefined, underline: r.u ? {} : undefined, strike: !!r.x || undefined, ...(r.href ? { style: 'Hyperlink' } : {}), ...o })); return r.href ? [new D.ExternalHyperlink({ link: r.href, children: t })] : t; };
   const conv = (bs, w, cell) => {
     const out = [], H = [0, D.HeadingLevel.HEADING_1, D.HeadingLevel.HEADING_1, D.HeadingLevel.HEADING_2, D.HeadingLevel.HEADING_3, D.HeadingLevel.HEADING_4, D.HeadingLevel.HEADING_4];
     for (const b of bs) {
@@ -103,7 +103,7 @@ async function toDocx(doc, lang) {
 }
 
 function toMd(doc, lang) {
-  const inl = r => r.map(x => { const s = x.s.replace(/([\\*`|])/g, '\\$1').replace(/\n/g, '  \n'); const t = s.trim(); if (!t) return s; let y = x.b ? `**${t}**` : x.i ? `*${t}*` : t; if (x.href) y = `[${y}](${x.href})`; return (/^\s/.test(s) ? ' ' : '') + y + (/\s$/.test(s) ? ' ' : ''); }).join('');
+  const inl = r => mdRuns(r, '  \n').replace(/\|/g, '\\|');
   const one = (b, pre = '') => layers(b, lang).map(([r], i) => (i ? pre.replace(/\S/g, ' ') : pre) + inl(r)).join('\n\n');
   return doc.blocks.map(b => {
     if (b.t === 'h') return '#'.repeat(b.title ? 1 : Math.min(6, Math.max(2, b.l))) + ' ' + layers(b, lang).map(([r]) => plain(r).replace(/\n/g, ' ')).join(' / ');

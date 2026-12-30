@@ -217,12 +217,38 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
 #edf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px 16px}
 #edf b{display:block;margin-bottom:4px;font-size:15px}
 .fld{min-height:84px;max-height:26vh;overflow:auto;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);font-size:16px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;width:100%;color:inherit}
-.fld:focus{border-color:var(--teal);outline:none}.fld a{color:var(--teal)}textarea.fld{min-height:160px;font-family:monospace}
+.fld:focus{border-color:var(--teal);outline:none}.fld a{color:var(--teal)}textarea.fld{min-height:160px;font-family:ui-monospace,Menlo,Consolas,"Noto Sans TC",monospace;font-size:16px;white-space:pre;overflow:auto}
+.prev{max-height:26vh;overflow:auto;padding:8px 10px;border:2px dashed var(--line);border-radius:10px;font-size:15px;line-height:1.5}.prev table{border-collapse:collapse;width:100%}.prev :is(td,th){border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}.prev th{background:var(--tint)}.prev :is(p,h2,h3,h4,h5){margin:0 0 6px}.prev .li{display:grid;grid-template-columns:1.4em 1fr}
 .ops{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ops button{min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:none;color:var(--teal);cursor:pointer;font:inherit;font-size:15px}
+.ops button[aria-pressed=true]{border-color:var(--teal);background:var(--tint);font-weight:700}
 .ops button:hover{background:var(--tint)}.ops button:disabled{opacity:.4;cursor:default}.ops .go{border-color:var(--teal);background:var(--teal);color:var(--on);font-weight:700}.ops .go:hover{background:var(--teal)}
 @media(max-width:520px){#ed{padding-inline:12px;max-height:66vh}.ops{gap:6px}.ops button{padding:0 10px}.fld{min-height:64px;max-height:17vh}[data-edit] #doc{padding-bottom:72vh}}
 </style>
-<div id="edbar" hidden><span>編輯模式：點一段文字、表格或圖片來修改</span><button class="lnk" id="edundo" disabled>復原</button><button class="lnk" id="edend">完成</button></div>
+<input id="edimg" type="file" accept="image/*" multiple hidden aria-label="選擇圖片">
+<div id="edbar" hidden><span>點任何一段來修改</span><button class="lnk" id="mdopen">Markdown 全文</button><button class="lnk" id="edundo" disabled>復原</button><button class="lnk" id="edend">完成</button></div>
+<style>
+#mdh{position:fixed;z-index:12;inset:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:calc(6px + env(safe-area-inset-top,0px)) 12px 6px;background:var(--bg);border-bottom:2px solid var(--line)}
+#mdh button,#mdh select{min-height:42px;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:none;color:var(--teal);font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
+#mdh button:not([aria-pressed=true],.go):hover{background:var(--tint)}[data-md=view] #mdtool{display:none}#mdh [aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--on)}#mdh .go{background:var(--teal);border-color:var(--teal);color:var(--on);font-weight:700}
+#mdh div{display:flex;gap:4px}#mds{flex:1 1 120px;font-size:14px;color:var(--soft)}
+#mdt{position:fixed;z-index:11;left:0;bottom:0;top:var(--mh,56px);width:50vw;border:0;border-right:2px solid var(--line);border-radius:0;resize:none;padding:16px 18px 40vh 60px;background:none;color:transparent;caret-color:var(--ink);font:16px/1.7 ui-monospace,Menlo,Consolas,"Noto Sans TC",monospace;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;tab-size:2}
+#mdt::selection{background:color-mix(in srgb,var(--teal) 30%,transparent);color:transparent}
+#mdcw{position:fixed;z-index:10;left:0;bottom:0;top:var(--mh,56px);width:50vw;overflow:hidden;background:var(--card)}
+#mdc{padding:16px 18px 40vh 60px;color:var(--ink);font:16px/1.7 ui-monospace,Menlo,Consolas,"Noto Sans TC",monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;counter-reset:l;will-change:transform}
+#mdc>div{position:relative;counter-increment:l}#mdc>div::before{content:counter(l);position:absolute;left:-56px;width:42px;text-align:right;color:var(--soft);font-size:13px;line-height:27.2px}
+#mdc i{font-style:normal;color:var(--gold,#a86a00)}#mdc .h,#mdc .h i{color:var(--teal)}#mdc .q,#mdc .c{color:var(--soft)}
+[data-md=edit] #mdcw{width:100vw}[data-md=view] #mdcw{display:none}#mdtool button:disabled{opacity:.4}#mdtool button{min-width:42px;padding:0 9px}
+#mdm{position:fixed;visibility:hidden;left:0;top:0;height:0;overflow:hidden;border:0;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
+[data-md] :is(#bar,#asks){display:none!important}[data-md] #doc{padding-top:calc(var(--mh,56px) + 20px);padding-bottom:50vh}
+[data-md=both] #view{margin-left:50vw}[data-md=edit] #mdt{width:100vw}[data-md=view] #mdt{display:none}
+[data-md] #stat{bottom:20px}
+@media(max-width:860px){[data-md] #vboth{display:none}#mdh .tool{order:5;width:100%;overflow-x:auto}#mdh .tool button{padding:0 10px}#mdh{padding-inline:8px}#mds{flex-basis:60px}}
+</style>
+<div id="mdh" role="toolbar" aria-label="Markdown 編輯" hidden><div id="mdv"><button data-m="edit">編輯</button><button data-m="both" id="vboth">並排</button><button data-m="view">預覽</button></div>
+  <select id="mdl" aria-label="編輯哪一種語言"><option value="src">原文</option><option value="tr">譯文</option></select>
+  <div class="tool" id="mdtool"><button data-i="undo" aria-label="復原" title="復原">↶</button><button data-i="redo" aria-label="重做" title="重做">↷</button><button data-w="**" aria-label="粗體" title="粗體" style="font-weight:800">B</button><button data-w="*" aria-label="斜體" title="斜體" style="font-style:italic">I</button><button data-i="u" aria-label="底線" title="底線" style="text-decoration:underline">U</button><button data-w="~~" aria-label="刪除線" title="刪除線" style="text-decoration:line-through">S</button><button data-p="## ">標題</button><button data-p="- ">清單</button><button data-p="1. ">編號</button><button data-p="> ">引用</button><button data-i="link">連結</button><button data-i="table">表格</button><button data-i="img" title="也可以直接貼上或拖進來">圖片</button></div>
+  <span id="mds" role="status"></span><button id="mdcancel">放棄修改</button><button id="mddone" class="go">完成</button></div>
+<div id="mdcw" aria-hidden="true" hidden><div id="mdc"></div></div><textarea id="mdt" aria-label="Markdown 全文" spellcheck="false" hidden></textarea><div id="mdm" aria-hidden="true"></div>
 <section id="ed" aria-label="編輯段落" hidden><header><h2 id="edt">編輯段落</h2>
   <select id="edk" aria-label="段落類型"><option value="title">文件標題</option><option value="h2">標題一</option><option value="h3">標題二</option><option value="h4">標題三</option><option value="p">內文</option><option value="li">清單</option><option value="q">引文</option></select>
   <button class="lnk" id="edx">取消</button></header>
@@ -253,6 +279,7 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
 </dialog>
 <script src="version.js"></script>
 <script src="pair.js"></script>
+<script src="md.js"></script>
 <script src="convert.js"></script>
 <script src="formats.js"></script>
 <script src="export.js"></script>
