@@ -62,6 +62,7 @@ const BLOCK = /^(P|H[1-6]|UL|OL|LI|TABLE|DIV|BLOCKQUOTE|PRE|FIGURE|DL|DT|DD|SECT
 async function fromHtml(html) {
   const dom = new DOMParser().parseFromString(html, 'text/html');
   let lostImg = 0;
+  const al = n => { for (let e = n; e && !/^(TD|TH|BODY)$/.test(e.tagName); e = e.parentElement) { const a = alignOf(e.tagName, `align=${e.getAttribute('align')} text-align:${e.style.textAlign}`.replace('align=null ', '')); if (a) return a === 'left' ? {} : { al: a }; } return {}; };
   async function inline(node, f, out) {
     for (const n of node.childNodes) {
       if (n.nodeType === 3) { out.push({ ...f, s: n.nodeValue.replace(/\s+/g, ' ') }); continue; }
@@ -105,8 +106,8 @@ async function fromHtml(html) {
       }
       if (!T) continue;
       await flush();
-      if (/^H[1-6]$/.test(T)) await para(n, { t: 'h', l: +T[1], ...(n.className === 'title' ? { title: 1 } : {}) }, out);
-      else if (T === 'P') await para(n, n.className === 'sub' ? { t: 'p', k: 'sub' } : { t: 'p' }, out);
+      if (/^H[1-6]$/.test(T)) await para(n, { t: 'h', l: +T[1], ...al(n), ...(n.className === 'title' ? { title: 1 } : {}) }, out);
+      else if (T === 'P') await para(n, n.className === 'sub' ? { t: 'p', k: 'sub' } : { t: 'p', ...al(n) }, out);
       else if (T === 'UL' || T === 'OL') {
         let k = 0;
         for (const li of n.children) {
@@ -194,6 +195,22 @@ function mdInline(src) {
   if (at < s.length) out.push({ s: un(s.slice(at)) });
   return tidy(out);
 }
+// <p align="right">…</p>、<div align="center">…</div>、<center>、<h2 align="center">：可單行也可跨行
+const alignOf = (tag, attr) => /^center$/i.test(tag) ? 'center' : (/(?:\balign\s*=\s*["']?|text-align\s*:\s*)(left|center|right)/i.exec(attr || '') || [])[1]?.toLowerCase();
+function mdBox0(L, i) {
+  const m = /^\s*<(p|div|center|h[1-6])\b([^<>]*)>/i.exec(L[i]); if (!m) return null;
+  const re = new RegExp(`<(/?)${m[1]}\\b[^<>]*>`, 'gi'), body = []; let depth = 0;
+  for (let j = i; j < L.length; j++) {
+    re.lastIndex = 0; let x, end = -1, len = 0; while ((x = re.exec(L[j]))) { depth += x[1] ? -1 : 1; if (!depth) { end = x.index; len = x[0].length; break; } }
+    const from = j === i ? m[0].length : 0; if (end < 0) { body.push(L[j].slice(from)); continue; }
+    body.push(L[j].slice(from, end)); const rest = L[j].slice(end + len); if (rest.trim()) { L[j] = rest; j--; } return { inner: body.join('\n').trim(), tag: m[1].toLowerCase(), al: alignOf(m[1], m[2]), next: j };
+  }
+  return null;
+}
+function boxed(x, parse) {
+  const bs = x.tag[0] === 'h' ? [{ t: 'h', l: +x.tag[1], runs: mdInline(x.inner.replace(/\n/g, ' ')).map(r => ({ ...r, b: 0 })) }].filter(b => plain(b.runs)) : parse(x.inner);
+  if (x.al === 'center' || x.al === 'right') for (const b of bs) if (!b.al && /^(p|h|img)$/.test(b.t)) b.al = x.al; return bs;
+}
 function readMd(text, asIs) {      // asIs：使用者自己寫的內容，不推測標題
   const L = text.replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n'), out = [];
   for (let i = 0; i < L.length; i++) {
@@ -201,21 +218,23 @@ function readMd(text, asIs) {      // asIs：使用者自己寫的內容，不�
     if (!s.trim() || /^\s*([-*_])(\s*\1){2,}\s*$/.test(s)) continue;
     if (/^```/.test(s)) { const b = []; while (++i < L.length && !/^```/.test(L[i])) b.push(L[i]); out.push({ t: 'code', s: b.join('\n') }); continue; }
     if ((m = /^(#{1,6})\s+(.*)/.exec(s))) { const r = mdInline(m[2]).map(x => ({ ...x, b: 0 })); if (plain(r)) out.push({ t: 'h', l: m[1].length, runs: r }); continue; }
+    const bx = mdBox0(L, i); if (bx) { i = bx.next; out.push(...boxed(bx, t => readMd(t, 1).blocks)); continue; }
     if (/^\s*\|/.test(s)) {
-      const rows = [];
+      const rows = []; let als = null;
       for (; i < L.length && /^\s*\|/.test(L[i]); i++) {
-        if (/^\s*\|(\s*:?-+:?\s*\|)+\s*$/.test(L[i])) continue;
+        if (/^\s*\|(\s*:?-+:?\s*\|)+\s*$/.test(L[i])) { als ||= L[i].trim().replace(/^\||\|$/g, '').split('|').map(c => (c = c.trim(), /^:.*:$/.test(c) ? 'center' : /:$/.test(c) ? 'right' : '')); continue; }
         rows.push(L[i].trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(c => {
           const r = mdInline(c.replace(/<br\s*\/?>/g, '\n').trim());
           return { th: rows.length ? 0 : 1, cs: 1, rs: 1, blocks: r.length ? [{ t: 'p', runs: r }] : [] };
         }));
       }
-      i--; if (rows.length) out.push({ t: 'table', rows }); continue;
+      i--; if (als) for (const r of rows) r.forEach((c, k) => { if (als[k]) c.al = als[k]; });
+      if (rows.length) out.push({ t: 'table', rows }); continue;
     }
     if ((m = /^(\s*)([-*+]|\d+[.)])\s+(.*)/.exec(s))) { const hh = /^(#{1,6})\s+(.*)/.exec(m[3]); if (hh) { L[i--] = hh[0]; continue; } const r = mdInline(m[3]); if (r.length) out.push({ t: 'li', d: Math.min(4, Math.floor(m[1].length / 2)), mk: /\d/.test(m[2]) ? m[2] : '•', runs: r }); continue; }
     if ((m = /^>\s?(.*)/.exec(s))) { const r = mdInline(m[1]); if (r.length) out.push({ t: 'q', runs: r }); continue; }
     const b = [s];
-    while (i + 1 < L.length && L[i + 1].trim() && !/^(\s*([-*+]|\d+[.)])\s|#{1,6}\s|\s*\||>|```)/.test(L[i + 1])) b.push(L[++i]);
+    while (i + 1 < L.length && L[i + 1].trim() && !/^(\s*([-*+]|\d+[.)])\s|#{1,6}\s|\s*\||>|```|\s*<(p|div|center|h[1-6])\b)/i.test(L[i + 1])) b.push(L[++i]);
     const r = mdInline(b.reduce((a, x) => a + (/ {2}$/.test(a) ? '\n' : CJK.test(a.slice(-1)) ? '' : ' ') + x.trimStart()));
     if (plain(r).trim()) out.push({ t: 'p', runs: r });
   }

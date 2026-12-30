@@ -7,23 +7,27 @@ function mdRuns(runs, nl = '<br>') {
   }).join('');
 }
 const pct = b => Math.min(100, Math.max(1, Math.round(b.w / 8)));   // 圖片寬度占內文欄寬的百分比
+// 對齊語法用 HTML 標籤表示
+const wrapAl = (b, s) => b.al ? `<p align="${b.al}">${s}</p>` : s;
+const sepRow = r => '|' + r.map(c => c.al === 'center' ? ' :---: |' : c.al === 'right' ? ' ---: |' : ' --- |').join('');
 const plainTable = b => !b.rows.some(r => r.some(c => c.cs > 1 || c.rs > 1 || c.blocks.some(x => !x.runs || x.t === 'li')));
 // refs 收集無法用文字表示的東西（圖片、合併儲存格的表格），在 Markdown 裡用代號代替
 function mdBlock(b, tr, refs) {
-  const R = u => tr && u.tr ? u.tr : u.runs, safe = s => s.replace(/^(\s*)([-+#>|]|\d+(?=[.)]))/, (m, a, c) => /\d/.test(c) ? m : a + '\\' + c).replace(/^(\s*\d+)([.)])(?=\s)/, '$1\\$2');
+  const R = u => tr && u.tr ? u.tr : u.runs, safe = s => s.replace(/^(\s*)<(?=(p|div|center|h[1-6])\b)/i, '$1\\<').replace(/^(\s*)([-+#>|]|\d+(?=[.)]))/, (m, a, c) => /\d/.test(c) ? m : a + '\\' + c).replace(/^(\s*\d+)([.)])(?=\s)/, '$1\\$2');
   const ref = (k, x) => { let i = refs[k].findIndex(y => y === x || (x.src && y.src === x.src)); if (i < 0) i = refs[k].push(x) - 1; return i + 1; };
+  if (b.t === 'h' && b.al) { const n = b.title ? 1 : Math.min(6, b.l || 2); return `<h${n} align="${b.al}">${mdRuns(R(b).map(r => ({ ...r, b: 0 })))}</h${n}>`; }
   if (b.t === 'h') return '#'.repeat(b.title ? 1 : Math.min(6, b.l || 2)) + ' ' + mdRuns(R(b).map(r => ({ ...r, b: 0 })));
   if (b.t === 'li') return '  '.repeat(Math.min(4, b.d || 0)) + (/^\d+[.)]$/.test(b.mk) ? b.mk : '-') + ' ' + mdRuns(R(b));
   if (b.t === 'q') return '> ' + mdRuns(R(b));
   if (b.t === 'code') return '```\n' + b.s + '\n```';
-  if (b.t === 'img') { const n = ref('img', b); const w = pct(b); return `![圖片 ${n}](#圖${n}${w < 100 ? ` =${w}%` : ''})`; }
+  if (b.t === 'img') { const n = ref('img', b); const w = pct(b); return wrapAl(b, `![圖片 ${n}](#圖${n}${w < 100 ? ` =${w}%` : ''})`); }
   if (b.t === 'page') return `<!-- ${b.slide ? '投影片' : '第'} ${b.n}${b.slide ? '' : ' 頁'} -->`;
   if (b.t === 'table') {
     if (!plainTable(b)) return `[[表格 ${ref('tbl', b)}]]`;
-    const cell = c => c.blocks.map(x => mdRuns(R(x))).join('<br>').replace(/\|/g, '\\|'), row = r => '| ' + r.map(cell).join(' | ') + ' |', n = b.rows[0].length;
-    return [row(b.rows[0]), '|' + ' --- |'.repeat(n), ...b.rows.slice(1).map(row)].join('\n');
+    const cell = c => c.blocks.map(x => mdRuns(R(x))).join('<br>').replace(/\|/g, '\\|'), row = r => '| ' + r.map(cell).join(' | ') + ' |';
+    return [row(b.rows[0]), sepRow(b.rows[0]), ...b.rows.slice(1).map(row)].join('\n');
   }
-  return b.runs ? safe(mdRuns(R(b), '  \n')) : '';
+  return !b.runs ? '' : b.al ? wrapAl(b, safe(mdRuns(R(b)))) : safe(mdRuns(R(b), '  \n'));
 }
 function mdDoc(bs, tr, refs) {
   let s = '', last = null; for (const b of bs) { const x = mdBlock(b, tr, refs); if (!x) continue; s += (s ? last === 'li' && b.t === 'li' ? '\n' : '\n\n' : '') + x; last = b.t; } return s + '\n';
@@ -31,9 +35,10 @@ function mdDoc(bs, tr, refs) {
 function mdParse(text, refs) {
   const out = [], L = text.replace(/\r/g, '').split('\n'); let buf = []; const flush = () => { if (buf.some(s => s.trim())) out.push(...userMd(buf.join('\n'))); buf = []; };
   for (let i = 0; i < L.length; i++) {
-    let m; const s = L[i];
+    let m; const s = L[i], bx = !/^```/.test(s) && mdBox0(L, i);
+    if (bx) { flush(); i = bx.next; for (const b of boxed(bx, t => mdParse(t, refs).map(b => b.t === 'img' && bx.al && b.al !== bx.al ? { ...b, al: undefined } : b))) out.push(out.includes(b) ? { ...b } : b); continue; }
     if (/^```/.test(s)) { flush(); const c = []; while (++i < L.length && !/^```/.test(L[i])) c.push(L[i]); out.push({ t: 'code', s: c.join('\n') }); }
-    else if ((m = /^\s*!\[[^\]]*\]\(#圖(\d+)(?:\s*=(\d{1,3})%)?\)\s*$/.exec(s))) { flush(); let b = refs.img[m[1] - 1]; if (b) { const p = Math.min(100, Math.max(5, +(m[2] || 100))); if (p !== pct(b)) { const nw = b.nw || b.w, nh = b.nh || b.h; b = { ...b, nw, nh, w: p * 8, h: Math.round(nh * p * 8 / nw) }; } out.push(out.includes(b) ? { ...b } : b); } }
+    else if ((m = /^\s*!\[[^\]]*\]\(#圖(\d+)(?:\s*=(\d{1,3})%)?\)\s*$/.exec(s))) { flush(); let b = refs.img[m[1] - 1]; if (b) { if (b.al) b = { ...b, al: undefined }; const p = Math.min(100, Math.max(5, +(m[2] || 100))); if (p !== pct(b)) { const nw = b.nw || b.w, nh = b.nh || b.h; b = { ...b, nw, nh, w: p * 8, h: Math.round(nh * p * 8 / nw) }; } out.push(out.includes(b) ? { ...b } : b); } }
     else if ((m = /^\s*\[\[表格 (\d+)\]\]\s*$/.exec(s))) { flush(); const b = refs.tbl[m[1] - 1]; if (b && !out.includes(b)) out.push(b); }
     else if ((m = /^\s*<!-- (第|投影片) (\d+)( 頁)? -->\s*$/.exec(s))) { flush(); out.push({ t: 'page', n: +m[2], ...(m[1] === '投影片' ? { slide: 1 } : {}) }); }
     else buf.push(s);
@@ -64,4 +69,11 @@ function mdMerge(base, text, refs, needs, carry) {
   const old = new Set(base), used = new Set(); out.forEach((b, i) => { if (!old.has(b)) for (const u of all([b])) { if (!u.id || used.has(u.id)) u.id = ++id; u.en = u.tr ? 1 : needs(u); } for (const u of all([b])) used.add(u.id); });
   if (!out.some(b => b.title)) { const i = out.findIndex(b => b.t === 'h' && b.l === 1); if (i >= 0 && !old.has(out[i])) out[i].title = 1; }
   return { blocks: out, stale };
+}
+
+// 舊版把對齊標籤當成文字存下來，開啟時轉成真正的對齊
+function fixAlign(bs) {
+  let n = 0; for (const b of bs) { if (b.t !== 'p' || b.al) continue; const m = /^\s*<(p|div|center|h[1-6])\b([^<>]*)>[^]*<\/\1>\s*$/i.exec(plain(b.runs)), al = m && alignOf(m[1], m[2]); if (!al) continue;
+    const cut = rs => tidy(rs.map((r, i) => ({ ...r, s: (i ? r.s : r.s.replace(/^\s*<[^<>]*>/, '')).replace(i === rs.length - 1 ? /<\/\w+>\s*$/ : /$^/, '') }))); b.runs = cut(b.runs); if (b.tr) b.tr = cut(b.tr); if (al !== 'left') b.al = al; if (/^h/i.test(m[1])) { b.t = 'h'; b.l = +m[1][1]; } n++; }
+  return n;
 }

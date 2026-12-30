@@ -118,6 +118,7 @@
   $('sgo').onclick = exportSel;
   async function openDoc(id) {
     const d = await store('docs', 'get', id); if (!d) return stat('找不到這份文件的內容，請重新載入檔案');
+    if (fixAlign(d.blocks)) await store('docs', 'put', d);
     show(d); const m = await store('meta', 'get', id); if (m) store('meta', 'put', { ...m, time: Date.now() });
   }
   const fileBase = n => n.replace(/\.\w+$/, ''), inside = d => {
@@ -241,17 +242,17 @@
     let list = null;
     for (const b of bs) {
       if (b.t !== 'li') list = null;
-      if (b.t === 'h') { const h = reg(el(cell ? 'p' : isTop(b) ? 'h1' : 'h' + Math.min(5, Math.max(2, b.l))), b); if (!cell) h.id = 's' + b.id; out.append(h); }
-      else if (b.t === 'p') out.append(reg(el('p', b.k || ''), b));
+      if (b.t === 'h') { const h = reg(el(cell ? 'p' : isTop(b) ? 'h1' : 'h' + Math.min(5, Math.max(2, b.l))), b); if (!cell) h.id = 's' + b.id; if (b.al) h.style.textAlign = b.al; out.append(h); }
+      else if (b.t === 'p') { const p = reg(el('p', b.k || ''), b); if (b.al) p.style.textAlign = b.al; out.append(p); }
       else if (b.t === 'q') { const q = el('blockquote'); q.append(reg(el('p'), b)); out.append(q); }
       else if (b.t === 'li') { if (!list) { list = el('div', 'list'); list.setAttribute('role', 'list'); out.append(list); } const l = el('div', 'li'); l.setAttribute('role', 'listitem'); l.style.setProperty('--d', b.d); l.append(el('span', 'mk', b.mk), reg(el('div'), b)); list.append(l); }
       else if (b.t === 'code') { const e = el('pre', '', b.s); owner.set(e, { u: b }); out.append(e); }
-      else if (b.t === 'img') { let f = figs.get(b); if (f && !cell) { f.firstChild.width = b.w; f.firstChild.height = b.h; out.append(f); continue; } f = el('figure'); if (!cell) figs.set(b, f); const i = el('img'); i.src = b.src; i.width = b.w; i.height = b.h; i.alt = '文件中的圖片'; i.loading = 'lazy'; f.append(i); owner.set(f, { u: b }); out.append(f); }
+      else if (b.t === 'img') { let f = figs.get(b); if (f && !cell) { f.style.textAlign = b.al || ''; f.firstChild.width = b.w; f.firstChild.height = b.h; out.append(f); continue; } f = el('figure'); if (!cell) figs.set(b, f); const i = el('img'); i.src = b.src; i.width = b.w; i.height = b.h; i.alt = '文件中的圖片'; i.loading = 'lazy'; f.append(i); if (b.al) f.style.textAlign = b.al; owner.set(f, { u: b }); out.append(f); }
       else if (b.t === 'page' && b.slide) out.append(el('div', 'pg', `投影片 ${b.n}`));
       else if (b.t === 'page') { const p = el('div', 'pg'), x = el('button', 'lnk', `第 ${b.n} 頁，看原頁`); x.onclick = () => origPage(p, x, b.n); p.append(x); out.append(p); }
       else if (b.t === 'table') {
         const w = el('div', 'scroll'), t = el('table');
-        for (const r of b.rows) { const tr = el('tr'); for (const c of r) { const d = el(c.th ? 'th' : 'td'); d.colSpan = c.cs; d.rowSpan = c.rs; build(c.blocks, d, 1); owner.set(d, { cell: c, row: r, table: b }); tr.append(d); } t.append(tr); }
+        for (const r of b.rows) { const tr = el('tr'); for (const c of r) { const d = el(c.th ? 'th' : 'td'); d.colSpan = c.cs; d.rowSpan = c.rs; if (c.al) d.style.textAlign = c.al; build(c.blocks, d, 1); owner.set(d, { cell: c, row: r, table: b }); tr.append(d); } t.append(tr); }
         w.append(t); out.append(w);
       }
     }
@@ -582,6 +583,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
       add('刪除整個表格', () => tableOp(() => { const [a, k] = locate(table); a.splice(k, 1); })); return;
     }
     const [bs, i] = locate(u) || [cur.blocks, 0], prev = before(bs, i), T = textual(u);
+    if (/^(p|h|img)$/.test(u.t) && !o.cell) for (const [v, n] of [['', '靠左'], ['center', '置中'], ['right', '靠右']]) { add(n, () => restruct(x => { if (v) x.al = v; else delete x.al; return x; })); $('edops').lastChild.setAttribute('aria-pressed', (u.al || '') === v); }
     if (T) { add('與上一段合併', merge, !textual(prev)); add('從游標處分段', split); add('下方新增一段', insert); add('插入圖片', () => pickImg(f => insertImg(f))); add('插入表格（Markdown）', () => mdBox()); }
     if (u.t === 'img') { sizes(o, add); add('更換圖片', () => pickImg(f => swapImg(f[0]))); add('下方再插入圖片', () => pickImg(f => insertImg(f))); add('下方新增一段', insert); add('插入表格（Markdown）', () => mdBox()); }
     add('上移', () => move(-1), !prev); add('下移', () => move(1), !after(bs, i)); add('刪除', remove);
@@ -646,7 +648,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     const [a, i] = locate(u); a.splice(table ? i : i + 1, table ? 1 : 0, ...bs); changed([...units(bs)][0]); return true;
   }
   function retype(u, t) {
-    for (const k of ['title', 'l', 'd', 'mk', 'k']) delete u[k];
+    for (const k of ['title', 'l', 'd', 'mk', 'k']) delete u[k]; if (!/^(p|h|title)/.test(t)) delete u.al;
     if (t === 'title') { for (const b of cur.blocks) if (b.title) { delete b.title; b.l = 2; } Object.assign(u, { t: 'h', l: 1, title: 1 }); }
     else if (/^h/.test(t)) Object.assign(u, { t: 'h', l: +t[1] }); else if (t === 'li') Object.assign(u, { t: 'li', d: 0, mk: '•' }); else u.t = t;
   }
@@ -697,7 +699,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     const L = $('mdt').value.split('\n'), box = $('mdc'); let code = 0; const K = L.map(s => { const f = /^```/.test(s), k = kind(s, code); if (f) code = !code; return k + '\n' + s; });
     let a = 0, z = 0; const n = rows.length, m = K.length; while (a < n && a < m && rows[a] === K[a]) a++; while (z < n - a && z < m - a && rows[n - 1 - z] === K[m - 1 - z]) z++;
     for (let i = n - a - z; i > 0; i--) box.children[a].remove(); const f = document.createDocumentFragment();
-    for (let i = a; i < m - z; i++) { const k = K[i].slice(0, K[i].indexOf('\n')), d = el('div', k); if (k === 'c' || !L[i]) d.textContent = L[i] || '\u200b'; else for (const p of L[i].split(/(<\/?\w+\s*\/?>|\*{1,3}|~~|!?\[[^\]]*\]\([^)]*\)|^\s*(?:[-*+]|\d+[.)])(?=\s)|(?<!\\)\|)/)) if (p) d.append(/^(<|\*|~~|!?\[|\s*[-+]$|\s*\d+[.)]$|\|)/.test(p) ? el('i', '', p) : p); f.append(d); }
+    for (let i = a; i < m - z; i++) { const k = K[i].slice(0, K[i].indexOf('\n')), d = el('div', k); if (k === 'c' || !L[i]) d.textContent = L[i] || '\u200b'; else for (const p of L[i].split(/(<\/?\w+[^<>]*>|\*{1,3}|~~|!?\[[^\]]*\]\([^)]*\)|^\s*(?:[-*+]|\d+[.)])(?=\s)|(?<!\\)\|)/)) if (p) d.append(/^(<|\*|~~|!?\[|\s*[-+]$|\s*\d+[.)]$|\|)/.test(p) ? el('i', '', p) : p); f.append(d); }
     box.insertBefore(f, box.children[a] || null); rows = K; box.style.width = $('mdt').clientWidth + 'px'; slide();
   }
   const slide = () => { $('mdc').style.transform = `translateY(${-$('mdt').scrollTop}px)`; }; $('mdt').addEventListener('scroll', slide, { passive: true });
