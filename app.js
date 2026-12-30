@@ -568,10 +568,10 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     } else if (u.t === 'code') { const t = el('textarea', 'fld'); t.value = u.s; t.setAttribute('aria-label', '內容'); f.append(t); o.f.code = t; }
     $('edt').textContent = o.cell ? '編輯儲存格' : txt ? '編輯段落' : u.t === 'img' ? '圖片' : u.t === 'table' ? '表格' : '編輯內容';
     $('edk').hidden = !txt || !!o.cell; if (txt) $('edk').value = TYPE(u);
-    $('edh').textContent = txt ? '選取文字按 Ctrl 或 ⌘ 加 B 可設粗體，也可以直接貼上圖片。清空譯文就會變回未翻譯，可以重翻。點別段會自動儲存。' + (keys ? o.cell ? '還沒點進文字框時按 Del，會清空這一格。' : '還沒點進文字框時按 Del，會刪除整段。' : '') : u.t === 'img' ? '調整會立刻顯示在文章裡。按「取消」會回到開啟這個面板之前的樣子。' + (keys ? '按 Del 可刪除圖片。' : '') : '';
+    $('edh').textContent = txt ? '選取文字按 Ctrl 或 ⌘ 加 B 可設粗體，也可以直接貼上圖片。清空譯文就會變回未翻譯，可以重翻。點別段會自動儲存。' + (keys ? o.cell ? '還沒點進文字框時按 Del，會清空這一格並移到下一格。' : '還沒點進文字框時按 Del，會刪除整段。' : '') : u.t === 'img' ? '調整會立刻顯示在文章裡。按「取消」會回到開啟這個面板之前的樣子。' + (keys ? '按 Del 可刪除圖片。' : '') : u.t === 'table' ? '目前選取的是整個表格。' + (keys ? '按 Del 會刪除整個表格。' : '') + '要改內容，請直接點儲存格。' : '';
     $('edsave').textContent = '儲存'; $('ednext').hidden = !txt && u.t !== 'code';
     ops(o); $('ed').hidden = false; $('edbar').hidden = true;
-    const e = o.cell ? [...$('doc').querySelectorAll('td,th')].find(x => owner.get(x)?.cell === o.cell) : elOf(u);
+    const e = o.cell ? [...$('doc').querySelectorAll('td,th')].find(x => owner.get(x)?.cell === o.cell) : u.t === 'table' ? [...$('doc').querySelectorAll('table')].find(x => owner.get(x.querySelector('td,th'))?.table === u) : elOf(u);
     $('doc').querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
     if (e) { e.classList.add('sel'); const r = e.getBoundingClientRect(), room = innerHeight - $('ed').offsetHeight; if (r.top < 20 || r.bottom > room - 10) scrollBy(0, r.top - Math.max(20, Math.min(90, room - r.height - 20))); }
   }
@@ -677,17 +677,21 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   const insert = () => fresh() || restruct(u => { const [bs, i] = locate(u), n = { t: 'p', id: nextId(), runs: [], en: 0 }; bs.splice(i + 1, 0, n); return n; });
   const move = d => restruct(u => { const [bs, i] = locate(u), o = d < 0 ? before(bs, i) : after(bs, i); if (!o) return u; bs.splice(i, 1); bs.splice(bs.indexOf(o) + (d > 0 ? 1 : 0), 0, u); return u; });
   const gone = t => { stat(t, null, '復原', () => { undoLast(); stat(''); }); statT = setTimeout(() => stat(''), 8000); };
-  const remove = () => { restruct(u => { const [bs, i] = locate(u); bs.splice(i, 1); }); gone('已刪除'); };
-  // 按 Del：刪掉選取的段落或圖片，接著選取下一個，方便連續刪除；儲存格只清空內容
-  function delKey() {
-    const { u, cell } = ed; if (cell) { if (cell.blocks.length) { tableOp(() => { cell.blocks = []; }); gone('已清空儲存格'); } return; }
-    const at = locate(u); if (!at) return; const n = after(...at) || before(...at); remove(); if (n && locate(n) && (textual(n) || n.t === 'img')) edit({ u: n });
+  // 刪除後接著選取下一個（最後一個則選上一個），可以連續刪除
+  const remove = () => { const { u } = ed, at = locate(u); if (!at) return; const n = after(...at) || before(...at); restruct(x => { const [bs, i] = locate(x); bs.splice(i, 1); }); gone(u.t === 'table' ? '已刪除表格' : '已刪除'); if (n && locate(n)) edit({ u: n }); };
+  // 儲存格：清空內容後移到下一格，最後一格之後選取整個表格
+  function clearCell() {
+    const { cell, row, table } = ed; let y = table.rows.indexOf(row), x = row.indexOf(cell) + 1; if (x >= row.length) { x = 0; y++; }
+    const full = cell.blocks.length; commit(); if (full) { tableOp(() => { cell.blocks = []; }); gone('已清空儲存格'); }
+    const r2 = table.rows[y]; edit(r2 ? { cell: r2[x], row: r2, table, u: r2[x].blocks.find(textual) } : { u: table });
   }
+  let held = 0;                        // 按住 Del 時每 0.25 秒刪一個；從打字開始按住，或遇到整個表格，就不連續刪
   document.addEventListener('keydown', e => {
     if (!B.dataset.edit || !ed || ed.md || !/^(Delete|Backspace)$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     const t = e.target, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
-    if (typing && (!t.isContentEditable || ed.cell || [ed.f.src, ed.f.tr].some(d => d && d.textContent.trim()))) return;      // 還有文字時照常刪字
-    e.preventDefault(); if (!e.repeat) delKey();
+    if (typing && (!t.isContentEditable || ed.cell || [ed.f.src, ed.f.tr].some(d => d && d.textContent.trim()))) { if (!e.repeat) held = 0; return; }      // 還有文字時照常刪字
+    e.preventDefault(); if (e.repeat && (!held || e.timeStamp - held < 250 || ed.u.t === 'table')) return;
+    held = e.timeStamp; ed.cell ? clearCell() : remove();
   });
   function undoLast() { if (ed) closeEd(); const x = undo.pop(); if (!x) return; [cur.blocks, cur.edited, cur.rev] = x; cur.rev = Date.now(); $('edundo').disabled = !undo.length; redraw(null); save(); }
   $('doc').addEventListener('click', e => {
