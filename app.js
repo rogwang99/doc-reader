@@ -443,7 +443,10 @@ ${left.map(u => `@@${u.id}@@ ${enc(u.runs)}`).join('\n\n')}`;
   if (window.PWA) {
     $('drive').querySelector('h2').textContent = 'Google 文件'; $('gform').hidden = true;
     gnote('在 Google 文件選「檔案 → 下載 → Word (.docx)」，再把檔案拖進來。');
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+    if ('serviceWorker' in navigator) {
+      const had = navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js');
+      if (had) navigator.serviceWorker.addEventListener('controllerchange', () => stat('閱讀器有新版本', null, '立即更新', () => { if (run) save(cur); location.reload(); }));
+    }
     let ev; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; $('inst').hidden = false; });
     addEventListener('appinstalled', () => $('inst').hidden = true);
     const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)), alone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
