@@ -42,13 +42,13 @@ function pairing(root) {
   const clear = () => { on.forEach(e => e.classList.remove('me', 'hl')); on = []; from = ''; };
   const mark = (list, me) => { for (const x of list) { const box = x.closest('.has'), side = x.closest('.tr,.src'); if (box) for (const y of box.querySelectorAll('.x')) if (y.dataset.q === x.dataset.q) { const same = side.contains(y); if (same && !me) continue; y.classList.add(same ? 'me' : 'hl'); on.push(y); } } };
   root.addEventListener('click', e => {
-    if (body.dataset.lang !== 'both' || e.target.closest('a,summary,button')) return;
+    if (body.dataset.lang !== 'both' || body.dataset.edit || e.target.closest('a,summary,button')) return;
     const s = getSelection(); if (s && !s.isCollapsed) return;
     const x = e.target.closest('.has .x'), was = x && /\b(me|hl)\b/.test(x.className); clear();
     if (x && !was) { mark([x], true); from = 'tap'; }
   });
   document.addEventListener('selectionchange', () => {
-    if (body.dataset.lang !== 'both') return;
+    if (body.dataset.lang !== 'both' || body.dataset.edit) return;
     const s = getSelection(); if (!s.rangeCount || s.isCollapsed) { if (from === 'sel') clear(); return; }
     const r = s.getRangeAt(0), a = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement), side = a && root.contains(a) && a.closest('.tr,.src'); clear(); if (!side) return;
     const cls = side.classList.contains('tr') ? '.tr' : '.src', top = r.commonAncestorContainer, box = top.nodeType === 1 ? top : top.parentElement;
@@ -57,4 +57,41 @@ function pairing(root) {
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') clear(); });
   return clear;
+}
+
+/* ---------- 編輯用的小工具：都回傳新的 runs，不改動原本的 ---------- */
+const bare = runs => tidy((runs || []).map(({ q, ...r }) => r));
+function domRuns(root) {               // 編輯框的內容 → runs
+  const out = [];
+  (function go(n, f) {
+    for (const c of n.childNodes) {
+      if (c.nodeType === 3) { out.push({ ...f, s: c.nodeValue }); continue; }
+      if (c.nodeType !== 1) continue; const T = c.tagName, g = { ...f }, w = c.style?.fontWeight;
+      if (T === 'BR') { out.push({ ...f, s: '\n' }); continue; }
+      if (/^(DIV|P|LI)$/.test(T) && out.length && !out[out.length - 1].s.endsWith('\n')) out.push({ ...f, s: '\n' });
+      if (T === 'B' || T === 'STRONG' || w === 'bold' || +w >= 600) g.b = 1; if (T === 'I' || T === 'EM') g.i = 1; if (T === 'SUP') g.sup = 1; if (T === 'SUB') g.sub = 1;
+      if (T === 'A' && /^(https?:|mailto:)/i.test(c.getAttribute('href') || '')) g.href = c.getAttribute('href');
+      go(c, g);
+    }
+  })(root, {});
+  const r = tidy(out); while (r.length && !r[0].s.trim()) r.shift(); while (r.length && !r[r.length - 1].s.trim()) r.pop();
+  if (r.length) { r[0].s = r[0].s.trimStart(); r[r.length - 1].s = r[r.length - 1].s.trimEnd(); } return r;
+}
+const cloneBlocks = bs => bs.map(b => ({ ...b, ...(b.rows ? { rows: b.rows.map(r => r.map(c => ({ ...c, blocks: cloneBlocks(c.blocks) }))) } : {}) }));
+function joinRuns(a, b) {
+  if (!a?.length) return bare(b); if (!b?.length) return bare(a);
+  const x = plain(a).slice(-1), y = plain(b)[0], gap = CJK.test(x) && CJK.test(y) ? '' : ' ';
+  return bare([...a, { s: gap }, ...b]);
+}
+function cutAt(runs, at) {             // 在第 at 個字切成兩半
+  const a = [], b = []; let n = 0;
+  for (const r of runs) { const k = Math.max(0, Math.min(r.s.length, at - n)); if (k) a.push({ ...r, s: r.s.slice(0, k) }); if (k < r.s.length) b.push({ ...r, s: r.s.slice(k) }); n += r.s.length; }
+  return [bare(a), bare(b)];
+}
+function cutOther(u, side, at) {       // 一邊在 at 分段時，另一種語言該從哪裡切：找對應的句子
+  const [src, tr] = paired(u), A = side === 'src' ? src : tr, B = side === 'src' ? tr : src; if (!B) return 0;
+  let n = 0, best = null, d = Infinity; const starts = [];
+  for (const r of A) { if (r.q !== starts[starts.length - 1]?.q) starts.push({ q: r.q, at: n }); n += r.s.length; }
+  for (const s of [...starts, { q: Infinity, at: n }]) if (Math.abs(s.at - at) < d) { d = Math.abs(s.at - at); best = s.q; }
+  let k = 0; for (const r of B) { if (r.q >= best) break; k += r.s.length; } return k;
 }

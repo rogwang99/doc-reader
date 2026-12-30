@@ -201,9 +201,35 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
   <main id="doc"></main>
 </div>
 <nav id="bar" aria-label="閱讀工具" hidden><div>
-  <button id="bopen" aria-label="回首頁，看我的文件或開新檔">首頁</button><button id="btoc">目錄</button><button id="bminus" aria-label="字縮小">字小</button><button id="bplus" aria-label="字放大">字大</button><button id="bnight">夜間</button><button id="bdl">下載</button><button id="blang" class="on" aria-haspopup="true" aria-expanded="false" aria-controls="lm">語言</button>
+  <button id="bopen" aria-label="回首頁，看我的文件或開新檔">首頁</button><button id="btoc">目錄</button><button id="bminus" aria-label="字縮小">字小</button><button id="bplus" aria-label="字放大">字大</button><button id="bnight">夜間</button><button id="bedit" aria-pressed="false">編輯</button><button id="bdl">下載</button><button id="blang" class="on" aria-haspopup="true" aria-expanded="false" aria-controls="lm">語言</button>
 </div></nav>
 <div id="lm" role="group" aria-label="選擇語言與排列" hidden><button data-v="tb">上下對照</button><button data-v="lr">左右對照</button><button data-v="cn">中文</button><button data-v="en">英文</button></div>
+<style>
+[data-edit] #doc :is(p,h1,h2,h3,h4,h5,.li,figure,td,th,pre):hover{outline:2px dashed var(--teal);outline-offset:3px;cursor:pointer;border-radius:2px}
+[data-edit] #doc .sel{outline:3px solid #e2a33b!important;outline-offset:4px;border-radius:2px}
+[data-edit] #doc td:empty::after{content:"（空白）";color:var(--soft)}
+[data-edit] #doc{padding-bottom:62vh}[data-edit] #stat{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
+#edbar{position:fixed;z-index:6;left:50%;translate:-50% 0;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(720px,calc(100% - 16px));display:flex;align-items:center;gap:10px;padding:6px 8px 6px 16px;background:var(--tint);border:2px solid var(--teal);border-radius:12px;font-size:15px}
+#edbar span{flex:1}
+#ed{position:fixed;z-index:7;left:50%;translate:-50% 0;bottom:0;width:min(1000px,100%);max-height:58vh;overflow:auto;background:var(--bg);border:2px solid var(--teal);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -8px 30px #0004;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+#ed header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}#ed h2{margin:0;font-size:19px;color:var(--teal);flex:1}
+#ed select{min-height:44px;padding:0 10px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit}
+#edf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px 16px}
+#edf b{display:block;margin-bottom:4px;font-size:15px}
+.fld{min-height:84px;max-height:26vh;overflow:auto;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);font-size:16px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;width:100%;color:inherit}
+.fld:focus{border-color:var(--teal);outline:none}.fld a{color:var(--teal)}textarea.fld{min-height:160px;font-family:monospace}
+.ops{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ops button{min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:none;color:var(--teal);cursor:pointer;font:inherit;font-size:15px}
+.ops button:hover{background:var(--tint)}.ops button:disabled{opacity:.4;cursor:default}.ops .go{border-color:var(--teal);background:var(--teal);color:var(--on);font-weight:700}.ops .go:hover{background:var(--teal)}
+@media(max-width:520px){#ed{padding-inline:12px;max-height:66vh}.ops{gap:6px}.ops button{padding:0 10px}.fld{min-height:64px;max-height:17vh}[data-edit] #doc{padding-bottom:72vh}}
+</style>
+<div id="edbar" hidden><span>編輯模式：點一段文字、表格或圖片來修改</span><button class="lnk" id="edundo" disabled>復原</button><button class="lnk" id="edend">完成</button></div>
+<section id="ed" aria-label="編輯段落" hidden><header><h2 id="edt">編輯段落</h2>
+  <select id="edk" aria-label="段落類型"><option value="title">文件標題</option><option value="h2">標題一</option><option value="h3">標題二</option><option value="h4">標題三</option><option value="p">內文</option><option value="li">清單</option><option value="q">引文</option></select>
+  <button class="lnk" id="edx">取消</button></header>
+  <div id="edf"></div><p class="note" id="edh"></p>
+  <div class="ops" id="edops"></div>
+  <div class="ops"><button class="go" id="edsave">儲存</button><button id="ednext">儲存並到下一段</button></div>
+</section>
 <div id="stat" role="status" hidden><span id="stt"></span><button id="stb" hidden></button><i id="sti"></i></div>
 <dialog id="dtoc"><header><h2>目錄</h2><button class="lnk" data-x>關閉</button></header><div class="tl" id="dtl"></div></dialog>
 <dialog id="dver"><header><h2>版本紀錄</h2><button class="lnk" data-x>關閉</button></header><div id="dvl"></div></dialog>
@@ -213,7 +239,8 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
 </dialog>
 <dialog id="dman"><header><h2>管理文件</h2><button class="lnk" data-x>關閉</button></header>
   <form id="mform"><label>文件名稱<input id="mt"></label><div class="sug" id="msug"></div><label>分類<input id="mc" list="catl" placeholder="例如：論文、工作、課程"></label><datalist id="catl"></datalist><p class="note" id="mi"></p>
-  <div class="row"><button class="btn go">儲存</button><button type="button" class="btn" id="mdel">刪除文件</button></div></form>
+  <div class="row"><button class="btn go">儲存</button><button type="button" class="btn" id="mdel">刪除文件</button></div>
+  <button type="button" class="lnk" id="mre">重新解析原始檔</button></form>
 </dialog>
 <dialog id="ddl"><header><h2>下載</h2><button class="lnk" data-x>關閉</button></header>
   <fieldset id="dlang"><legend>內容</legend><label><input type="radio" name="dl" value="tb" checked>上下對照</label><label><input type="radio" name="dl" value="lr">左右對照</label><label><input type="radio" name="dl" value="cn">只要中文</label><label><input type="radio" name="dl" value="en">只要英文</label></fieldset>

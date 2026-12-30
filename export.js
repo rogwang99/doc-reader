@@ -120,7 +120,7 @@ function toMd(doc, lang) {
 function toHtml(doc, lang, main) {
     const m = main.cloneNode(true);
   m.querySelectorAll('.pg,[data-live]').forEach(e => e.remove());
-  m.querySelectorAll('.me,.hl').forEach(e => e.classList.remove('me', 'hl'));
+  m.querySelectorAll('.me,.hl,.sel').forEach(e => e.classList.remove('me', 'hl', 'sel'));
   if (lang === 'zh') m.querySelectorAll('.has>.src').forEach(e => e.remove());
   if (lang === 'src') m.querySelectorAll('.tr').forEach(e => e.remove());
   const lr = lang === 'lr'; if (lr) lang = 'both';
