@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>中英對照文件閱讀器</title>
+<meta name="claude:search" content="中英對照文件閱讀器：載入 Word、PDF、PowerPoint、Excel、圖片、電子書或 Google 文件，轉成好讀的網頁版面，英文內容可逐段翻成中文並列對照，再下載成 PDF、Word、HTML 或 Markdown。處理過的文件會存進文件庫，可搜尋、分類、置頂、備份。米色紙張底、深藍綠標題、底部工具列（目錄、字級、夜間、下載、語言）。也可稱為文件轉檔器、論文閱讀器、docx viewer、bilingual reader。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0b4f6c">
+<meta name="apple-mobile-web-app-title" content="文件閱讀器">
+<script>window.PWA=1</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style id="rcss">
+:root{color-scheme:light;--bg:#fcf8f1;--card:#fff;--ink:#1b1b1a;--soft:#55524a;--teal:#0b4f6c;--on:#fff;--line:#b9b19d;--hair:#dcd5c4;--tint:#e7f0f2;--fs:18px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#14181a;--card:#1d2326;--ink:#ece8df;--soft:#b3aea2;--teal:#8accdf;--on:#0c1d24;--line:#5a6163;--hair:#343b3e;--tint:#1f3138}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#14181a;--card:#1d2326;--ink:#ece8df;--soft:#b3aea2;--teal:#8accdf;--on:#0c1d24;--line:#5a6163;--hair:#343b3e;--tint:#1f3138}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+[hidden]{display:none!important}
+#doc{max-width:832px;margin:0 auto;padding:40px 16px 130px;font-size:var(--fs);line-height:1.75;overflow-wrap:break-word}
+#doc h1{font-size:1.75em;line-height:1.35;margin:0 0 .5em;text-wrap:balance}
+#doc h2,#doc h3,#doc h4,#doc h5{color:var(--teal);line-height:1.4;margin:1.7em 0 .7em}
+#doc h2{font-size:1.4em;border-top:3px solid var(--teal);padding-top:.9em;margin-top:2.4em}
+#doc h3{font-size:1.2em}#doc h4,#doc h5{font-size:1.06em}
+#doc p{margin:0 0 1.1em}
+#doc .meta{color:var(--soft);font-size:.86em;margin:0 0 1.4em}
+#doc .sub{color:var(--soft)}
+#doc a{color:var(--teal)}
+.tr,.src{display:block}
+[data-lang=both] .has>.src{color:var(--soft);font-size:.9em;line-height:1.65;margin-top:.3em}
+[data-lang=both] h1.has>.src,[data-lang=both] h2.has>.src,[data-lang=both] h3.has>.src,[data-lang=both] h4.has>.src{font-size:.72em;font-weight:500}
+[data-lang=both] td.has>.src,[data-lang=both] th.has>.src{font-size:.88em}
+[data-lang=zh] .has>.src{display:none}
+[data-lang=src] .tr{display:none}
+#doc .li{display:grid;grid-template-columns:1.7em minmax(0,1fr);margin:0 0 .55em calc(var(--d)*1.5em)}
+#doc .list{margin:0 0 1.2em}
+.mk{color:var(--teal);font-weight:700}
+#doc blockquote{margin:0 0 1.2em;padding:.9em 1.1em;background:var(--tint);border-radius:8px}
+#doc blockquote p:last-child{margin:0}
+#doc pre{background:var(--card);border:1px solid var(--hair);border-radius:8px;padding:12px;overflow-x:auto;font-size:.85em;line-height:1.5}
+#doc figure{margin:1.4em 0}
+#doc img{max-width:100%;height:auto;background:#fff;border-radius:4px}
+#doc td img{margin:.3em 0}
+.scroll{overflow-x:auto;margin:1.2em 0 1.6em}
+#doc table{border-collapse:collapse;width:100%;font-size:.84em;line-height:1.55;background:var(--card)}
+#doc td,#doc th{border:1px solid var(--line);padding:.5em .65em;text-align:left;vertical-align:top;min-width:4.5em}
+#doc th{background:var(--tint);color:var(--teal)}
+#doc td p,#doc th p{margin:0 0 .35em}#doc td p:last-child,#doc th p:last-child{margin:0}
+.toc{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:0 20px;margin:0 0 2em}
+.toc summary{cursor:pointer;font-weight:700;font-size:1.1em;padding:16px 0}
+.tl a{display:block;padding:11px 0;padding-left:calc(var(--d)*1.1em);border-top:1px solid var(--hair);text-decoration:none;color:var(--teal);line-height:1.45}
+.tl a.top{font-weight:700}
+.pg{display:flex;align-items:center;gap:12px;color:var(--soft);font-size:13px;margin:1.6em 0 1.1em}
+.pg::before,.pg::after{content:"";flex:1;border-top:1px dashed var(--line)}
+#bar{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);border-top:2px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+#bar>div{display:flex;gap:6px;max-width:1100px;margin:auto}
+#bar button{flex:1;min-height:48px;padding:0 2px;border:2px solid var(--teal);border-radius:10px;background:none;color:var(--teal);font-weight:700;font-size:16px;white-space:nowrap;cursor:pointer}
+#bar button.on{background:var(--teal);color:var(--on)}
+#bar button:hover{background:var(--tint)}#bar button.on:hover{background:var(--teal)}
+@media(max-width:520px){#bar button{font-size:14px;border-width:1.5px}#bar>div{gap:4px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{#bar,.toc,.pg{display:none!important}#doc{padding:0}}
+</style>
+<style>
+.btn{min-height:46px;padding:0 20px;border-radius:10px;border:2px solid var(--teal);background:none;color:var(--teal);font-weight:700;cursor:pointer}
+.btn:hover{background:var(--tint)}
+.btn.go{background:var(--teal);color:var(--on)}
+.btn:disabled{opacity:.5;cursor:default}
+.lnk{background:none;border:0;padding:8px;min-height:44px;color:var(--teal);text-decoration:underline;cursor:pointer}
+</style>
+</head>
+<body data-lang="both">
+
+<style>
+#home{max-width:1040px;margin:0 auto;padding:clamp(24px,5vw,56px) 16px 60px}
+#home h1{font-size:clamp(32px,5vw,46px);line-height:1.15;margin:0 0 10px}
+#home .hd{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+#home>p{margin:0 0 28px;color:var(--soft);max-width:36em}
+#drop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;background:var(--teal);color:var(--on);border-radius:18px;overflow:hidden;min-height:340px;cursor:pointer}
+#drop:focus-within,#drop.over{outline:4px solid var(--teal);outline-offset:4px}
+#drop>div{padding:28px clamp(20px,4vw,44px)}
+#drop strong{display:block;font-size:clamp(23px,3vw,30px);line-height:1.3;margin-bottom:8px}
+#drop .pick{display:inline-flex;align-items:center;min-height:48px;margin-top:20px;padding:0 22px;border-radius:10px;background:var(--on);color:var(--teal);font-weight:700}
+#drop svg{width:100%;height:100%;min-height:200px;align-self:end}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+@media(max-width:640px){#drop{grid-template-columns:minmax(0,1fr)}#drop svg{height:190px;min-height:0;order:-1}#drop>div{padding-top:20px}}
+#home section{margin-top:36px}
+#home h2{font-size:21px;color:var(--teal);margin:0 0 10px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row input{flex:1 1 260px;min-height:48px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:var(--card)}
+.items{margin-top:12px;border-top:1px solid var(--line)}
+.items:empty{display:none}
+.it{display:flex;align-items:center;border-bottom:1px solid var(--hair)}
+.it>.open,#glist button{flex:1;text-align:left;background:none;border:0;padding:12px 6px;min-height:52px;cursor:pointer;overflow-wrap:anywhere}
+.it>.open:hover,#glist button:hover{color:var(--teal)}
+.it small{display:block;color:var(--soft);font-size:13px}
+.row select{min-height:48px;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit}
+.star{background:none;border:0;width:44px;min-height:48px;font-size:22px;color:var(--teal);cursor:pointer;flex:none}
+.it .lnk{flex:none}
+.cats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.cats button{min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:22px;background:none;cursor:pointer}
+.cats [aria-pressed=true]{border-color:var(--teal);background:var(--tint);color:var(--teal);font-weight:700}
+.note{color:var(--soft);font-size:14px;margin:10px 0 0}
+</style>
+<div id="home">
+  <div class="hd"><h1>中英對照文件閱讀器</h1><button class="btn" id="inst" hidden>安裝成 App</button></div>
+  <p>載入文件，變成好讀的網頁。英文內容可以逐段翻成中文並列對照，看完再存成 PDF、Word 或 HTML。</p>
+  <label id="drop" for="file">
+    <div><strong>把文件拖到這裡</strong>Word、PDF、PowerPoint、Excel、圖片、EPUB、網頁、RTF、純文字都可以，一次可選多個<br><span class="pick">選擇檔案</span></div>
+    <input id="file" type="file" multiple>
+    <svg viewBox="0 0 440 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <path d="M0 250 440 170V340H0Z" fill="#083c53"/>
+      <g transform="rotate(-5 200 200)"><path d="M62 62h176l44 44v260H62z" fill="#062f42"/><path d="M52 48h176l44 44v270H52z" fill="#fcf8f1"/><path d="M228 48v44h44z" fill="#cfc6b1"/>
+        <path d="M76 84h110" stroke="#1b1b1a" stroke-width="11"/><g stroke="#a9a28f" stroke-width="6"><path d="M76 122h168M76 140h168M76 158h120M76 194h168M76 212h168M76 230h90M76 266h168M76 284h140"/></g></g>
+      <g transform="rotate(6 300 220)"><path d="M218 112h176v250H218z" fill="#062f42"/><path d="M208 98h176v270H208z" fill="#fff"/><path d="M208 98h176v12H208z" fill="#e2a33b"/>
+        <text x="228" y="152" font-family="Noto Sans TC,sans-serif" font-weight="700" font-size="25" fill="#0b4f6c">中英對照</text>
+        <g stroke-width="8" stroke="#0b4f6c"><path d="M228 180h136M228 246h136M228 312h136"/></g><g stroke-width="5" stroke="#b9b19d"><path d="M228 200h136M228 214h92M228 266h136M228 280h110M228 332h136"/></g></g>
+    </svg>
+  </label>
+  <section id="recent" hidden>
+    <h2>我的文件</h2>
+    <div class="row"><input id="lq" type="search" aria-label="搜尋文件" placeholder="搜尋標題、檔名或分類"><select id="lsort" aria-label="排序"><option value="time">最近開啟</option><option value="added">最近加入</option><option value="title">標題</option></select></div>
+    <div id="cats" class="cats" hidden></div>
+    <div class="items" id="rlist"></div>
+    <p class="note" id="lnone" hidden>沒有符合的文件。</p>
+    <p class="note" id="lsum"></p>
+    <button class="lnk" id="lback">備份文件庫</button><button class="lnk" id="lrest">從備份還原</button>
+  </section>
+  <section id="drive">
+    <h2>從 Google 雲端硬碟開啟</h2>
+    <form id="gform" class="row"><input id="gq" autocomplete="off" aria-label="雲端硬碟連結或檔名" placeholder="貼上雲端硬碟連結，或輸入檔名"><button class="btn go">開啟或搜尋</button><button type="button" class="btn" id="grecent">最近的文件</button></form>
+    <p class="note" id="gnote" role="status"></p>
+    <div class="items" id="glist"></div>
+  </section>
+</div>
+
+<style>
+#ask{max-width:800px;margin:24px auto 0;padding:16px 20px;background:var(--tint);border-radius:12px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+#ask div{flex:1 1 300px}#ask b{display:block}
+#warn{max-width:800px;margin:20px auto 0;padding:14px 20px;background:#fbe6bd;color:#3d2b05;border-radius:12px}
+#asks{padding:0 16px}
+#stat{position:fixed;left:50%;translate:-50% 0;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9;width:min(560px,calc(100% - 24px));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;display:flex;gap:12px;align-items:center;font-size:15px;overflow:hidden}
+#stat span{flex:1}#stat button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;min-height:40px;cursor:pointer}
+#stat i{position:absolute;left:0;bottom:0;height:4px;background:#e2a33b;width:0;transition:width .3s}
+dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);padding:22px;width:min(560px,calc(100% - 24px));max-height:82vh;overflow:auto}
+dialog::backdrop{background:#0009}
+dialog header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+dialog h2{margin:0;font-size:22px;color:var(--teal)}
+fieldset{border:0;padding:0;margin:0 0 16px;display:flex;gap:8px;flex-wrap:wrap}
+legend{font-weight:700;margin-bottom:8px}
+fieldset label{flex:1;text-align:center;border:2px solid var(--line);border-radius:10px;padding:10px 6px;cursor:pointer;white-space:nowrap}
+fieldset label:has(:checked){border-color:var(--teal);background:var(--tint);color:var(--teal);font-weight:700}
+fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){outline:3px solid var(--teal)}
+#mform label{display:block;font-weight:700;margin-bottom:14px}#mform input{display:block;width:100%;min-height:48px;margin-top:6px;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--card)}#mform .row{margin-top:18px}
+.fmt{display:flex;width:100%;gap:14px;align-items:center;text-align:left;border:0;border-top:1px solid var(--hair);background:none;padding:12px 4px;cursor:pointer;min-height:60px}
+.fmt:hover{background:var(--tint)}.fmt b{width:92px;flex:none;color:var(--teal);font-size:17px}.fmt span{color:var(--soft);font-size:14px}
+</style>
+<div id="view" hidden>
+  <div id="asks"><div id="warn" hidden></div>
+  <div id="ask" hidden><div><b id="askt"></b><span id="askd"></span></div><button class="btn go" id="trgo">翻成中文對照</button></div></div>
+  <main id="doc"></main>
+</div>
+<nav id="bar" aria-label="閱讀工具" hidden><div>
+  <button id="bopen">開檔</button><button id="btoc">目錄</button><button id="bminus" aria-label="字縮小">字小</button><button id="bplus" aria-label="字放大">字大</button><button id="bnight">夜間</button><button id="bdl">下載</button><button id="blang" class="on">對照</button>
+</div></nav>
+<div id="stat" role="status" hidden><span id="stt"></span><button id="stb" hidden></button><i id="sti"></i></div>
+<dialog id="dtoc"><header><h2>目錄</h2><button class="lnk" data-x>關閉</button></header><div class="tl" id="dtl"></div></dialog>
+<dialog id="dman"><header><h2>管理文件</h2><button class="lnk" data-x>關閉</button></header>
+  <form id="mform"><label>標題<input id="mt"></label><label>分類<input id="mc" list="catl" placeholder="例如：論文、工作、課程"></label><datalist id="catl"></datalist><p class="note" id="mi"></p>
+  <div class="row"><button class="btn go">儲存</button><button type="button" class="btn" id="mdel">刪除文件</button></div></form>
+</dialog>
+<dialog id="ddl"><header><h2>下載</h2><button class="lnk" data-x>關閉</button></header>
+  <fieldset id="dlang"><legend>內容</legend><label><input type="radio" name="dl" value="both" checked>中英對照</label><label><input type="radio" name="dl" value="zh">只要中文</label><label><input type="radio" name="dl" value="src">只要原文</label></fieldset>
+  <button class="fmt" data-f="pdf"><b>PDF</b><span>A4 重新排版，文字可選取、可搜尋</span></button>
+  <button class="fmt" data-f="docx"><b>Word</b><span>可以繼續編輯的 .docx</span></button>
+  <button class="fmt" data-f="html"><b>HTML</b><span>單一網頁檔，含目錄、字級、夜間、語言切換，可放上 GitHub Pages</span></button>
+  <button class="fmt" data-f="md"><b>Markdown</b><span>純文字，不含圖片</span></button>
+  <button class="fmt" data-f="orig" id="forig"><b>原始檔</b><span id="origd"></span></button>
+</dialog>
+<script src="convert.js"></script>
+<script src="formats.js"></script>
+<script src="export.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
