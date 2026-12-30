@@ -133,7 +133,7 @@ function toHtml(doc, lang, main) {
   const js = `(()=>{const R=document.documentElement,B=document.body,$=i=>document.getElementById(i);let fs=18;const V=${JSON.stringify(zh ? { tb: ['both', '上下'], lr: ['both', '左右'], cn: ['src', '中文'], en: ['zh', '英文'] } : { tb: ['both', '上下'], lr: ['both', '左右'], cn: ['zh', '中文'], en: ['src', '英文'] })};
 const g=k=>{try{return localStorage.getItem('doc-reader:'+k)}catch(e){}},s=(k,v)=>{try{localStorage.setItem('doc-reader:'+k,v)}catch(e){}};
 const z=v=>{fs=Math.min(30,Math.max(14,v));R.style.setProperty('--fs',fs+'px');s('fs',fs)};z(+g('fs')||18);if(g('th'))R.dataset.theme=g('th');
-$('m').onclick=()=>z(fs-2);$('p').onclick=()=>z(fs+2);$('n').onclick=()=>{const d=getComputedStyle(R).colorScheme.includes('dark');R.dataset.theme=d?'light':'dark';s('th',R.dataset.theme)};
+$('m').onclick=()=>z(fs-2);$('p').onclick=()=>z(fs+2);const dk=()=>getComputedStyle(R).colorScheme.includes('dark'),nl=()=>{$('n').textContent=dk()?'日間':'夜間'};$('n').onclick=()=>{R.dataset.theme=dk()?'light':'dark';s('th',R.dataset.theme);nl()};nl();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',nl);
 $('t').onclick=()=>{const d=document.querySelector('.toc');if(d){d.open=true;d.scrollIntoView({behavior:'smooth'})}else scrollTo(0,0)};
 const l=$('l'),M=$('lm');if(l){${pairing.toString()}
 const clear=pairing($('doc')),open=v=>{M.hidden=!v;l.setAttribute('aria-expanded',v)},set=v=>{const k=[...document.querySelectorAll('#doc p,#doc h2,#doc h3')].find(e=>e.getBoundingClientRect().bottom>40);clear();B.dataset.lang=V[v][0];B.dataset.lay=v;l.textContent=V[v][1];M.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(scrollY>200&&k)k.scrollIntoView()};

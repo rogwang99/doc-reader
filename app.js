@@ -530,7 +530,10 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   const size = v => { fs = Math.min(30, Math.max(14, v)); R.style.setProperty('--fs', fs + 'px'); ls.set('fs', fs); }; size(fs);
   if (ls.get('theme')) R.dataset.theme = ls.get('theme');
   $('bminus').onclick = () => size(fs - 2); $('bplus').onclick = () => size(fs + 2);
-  $('bnight').onclick = () => { R.dataset.theme = getComputedStyle(R).colorScheme.includes('dark') ? 'light' : 'dark'; ls.set('theme', R.dataset.theme); };
+  // 按鈕寫的是按下去會換成的模式
+  const dark = () => getComputedStyle(R).colorScheme.includes('dark'), nightLabel = () => { const d = dark(); $('bnight').textContent = d ? '日間' : '夜間'; $('bnight').setAttribute('aria-label', d ? '切換到日間模式' : '切換到夜間模式'); };
+  $('bnight').onclick = () => { R.dataset.theme = dark() ? 'light' : 'dark'; ls.set('theme', R.dataset.theme); nightLabel(); };
+  nightLabel(); new MutationObserver(nightLabel).observe(R, { attributes: true, attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', nightLabel);
   /* ---------- 手動編輯 ---------- */
   let ed = null, undo = [];            // ed：正在編輯的 { u, cell, row, table, f }
   const TYPE = b => b.t === 'h' ? (b.title ? 'title' : 'h' + Math.min(4, Math.max(2, b.l))) : b.t;
