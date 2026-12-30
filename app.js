@@ -73,7 +73,7 @@
       it.append(s, b, e); return it;
     }));
     $('lnone').hidden = !!list.length;
-    $('lsum').textContent = `共 ${metas.length} 份，原始檔合計 ${mb(metas.reduce((a, m) => a + m.size, 0))}。文件、譯文和辨識結果都存在這個瀏覽器，點開不必重新處理。換裝置或清除瀏覽資料前，請先備份。`;
+    $('lsum').textContent = `共 ${metas.length} 份，原始檔合計 ${mb(metas.reduce((a, m) => a + m.size, 0))}。文件、譯文和辨識結果都存在這個瀏覽器，點開不必重新處理。換裝置或清除瀏覽資料前，請先匯出全部。`;
   }
   async function openDoc(id) {
     const d = await store('docs', 'get', id); if (!d) return stat('找不到這份文件的內容，請重新載入檔案');
@@ -94,23 +94,27 @@
     $('dman').showModal();
   }
   const b64 = b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1] || ''); f.onerror = no; f.readAsDataURL(b); });
+  async function pack(list) {        // 文件＋譯文＋原始檔，打包成一個檔案，可在其他裝置匯入
+      const parts = ['{"docReaderBackup":1,"items":['];
+      for (let i = 0; i < list.length; i++) { stat(`匯出 ${i + 1} / ${list.length}`, (i + 1) / list.length); const d = await store('docs', 'get', list[i].id); if (!d) continue; const { blob, ...rest } = d; parts.push(new Blob([(parts.length > 1 ? ',' : '') + JSON.stringify({ meta: list[i], doc: rest, file: blob ? await b64(blob) : '' })])); }
+      parts.push(']}'); return new Blob(parts);
+  }
   async function backup() {
     if (busy) return stat('上一個檔案還在處理'); busy = 1;
     try {
-      const parts = ['{"docReaderBackup":1,"items":['];
-      for (let i = 0; i < metas.length; i++) { stat(`備份 ${i + 1} / ${metas.length}`, (i + 1) / metas.length); const d = await store('docs', 'get', metas[i].id); if (!d) continue; const { blob, ...rest } = d; parts.push(new Blob([(parts.length > 1 ? ',' : '') + JSON.stringify({ meta: metas[i], doc: rest, file: blob ? await b64(blob) : '' })])); }
-      parts.push(']}'); const n = new Date(); await deliver(`文件庫備份-${n.getFullYear()}${String(n.getMonth() + 1).padStart(2, '0')}${String(n.getDate()).padStart(2, '0')}.json`, new Blob(parts));
+      const n = new Date(), data = await pack(metas); await deliver(`文件庫備份-${n.getFullYear()}${String(n.getMonth() + 1).padStart(2, '0')}${String(n.getDate()).padStart(2, '0')}.json`, data);
     } catch (e) { fail(e); } finally { busy = 0; }
   }
-  async function restore(text) {
-    let o; try { o = JSON.parse(text); } catch { throw new Error('備份檔不完整，無法還原'); }
-    let n = 0, skip = 0;
+  async function restore(text, quiet) {
+    let o; try { o = JSON.parse(text); } catch { throw new Error('備份檔不完整，無法匯入'); }
+    let n = 0, skip = 0; const ids = [];
     for (const x of o.items || []) {
-      const old = await store('meta', 'get', x.meta.id); if (old && old.k >= x.meta.k) { skip++; continue; }      // 保留譯得較多的那份
-      const u = Uint8Array.from(atob(x.file || ''), c => c.charCodeAt(0));
-      if (await store('docs', 'put', { ...x.doc, blob: new Blob([u]) }) && await store('meta', 'put', x.meta)) n++; else throw new Error(`儲存空間不足，已還原 ${n} 份`);
+      ids.push(x.meta.id); const old = await store('meta', 'get', x.meta.id); if (old && old.k >= x.meta.k) { skip++; continue; }      // 保留譯得較多的那份
+      const s = atob(x.file || ''), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+      if (await store('docs', 'put', { ...x.doc, blob: new Blob([u]) }) && await store('meta', 'put', x.meta)) n++; else throw new Error(`儲存空間不足，已匯入 ${n} 份`);
     }
-    await recents(); stat(`已還原 ${n} 份文件${skip ? `，${skip} 份原本就有` : ''}`);
+    await recents(); if (ids.length === 1 && !quiet) await openDoc(ids[0]);
+    stat(`已匯入 ${n} 份文件${skip ? `，${skip} 份原本就有` : ''}`);
   }
 
   /* ---------- 哪些段落要翻譯 ---------- */
@@ -208,7 +212,7 @@
     const [n, k] = count(cur.blocks), need = n - k && (k || english(cur.blocks)), chars = [...units(cur.blocks)].reduce((a, u) => a + (u.en && !u.tr ? plain(u.runs).length : 0), 0);
     $('ask').hidden = !need || !!run; if (!need) return;
     $('askt').textContent = k ? `還有 ${n - k} 段未翻譯` : Z ? `這是中文文件，共 ${n} 段可翻成英文` : `這是英文文件，共 ${n} 段可翻成中文`;
-    $('askd').textContent = !sample && local?.[cur.dir] ? '由瀏覽器內建的翻譯處理，免費，內容不會離開這台裝置，但譯文比 Claude 粗略。第一次使用會先下載語言包。參考文獻條目保留原文。' : sample ? `由 Claude 逐段翻譯，約 ${(Math.ceil(chars / (Z ? 10 : 60)) * 10).toLocaleString()} 個${Z ? '中' : '英'}文字，會用到你的 Claude 用量。參考文獻條目保留原文。` : '這個瀏覽器沒有內建翻譯。請用電腦版 Chrome 或 Edge 開啟，或在 Claude 裡使用這個頁面。';
+    $('askd').textContent = !sample && local?.[cur.dir] ? '由瀏覽器內建的翻譯處理，免費，內容不會離開這台裝置，但譯文比 Claude 粗略。第一次使用會先下載語言包。參考文獻條目保留原文。' : sample ? `由 Claude 逐段翻譯，約 ${(Math.ceil(chars / (Z ? 10 : 60)) * 10).toLocaleString()} 個${Z ? '中' : '英'}文字，會用到你的 Claude 用量。參考文獻條目保留原文。` : '這個瀏覽器沒有內建翻譯。請在電腦版 Chrome 或 Edge 翻好，按「下載 → 對照檔」匯出，再到這裡用「匯入」開啟，譯文會一起帶過來。';
     $('trgo').hidden = !sample && !local?.[cur.dir]; $('trgo').textContent = k ? '繼續翻譯' : Z ? '翻成英文對照' : '翻成中文對照';
     if (!k && share(cur.blocks, Z ? isEn : isZh) > .1) { $('trsw').hidden = false; $('trsw').textContent = Z ? '改翻英文段落' : '改翻中文段落'; $('trsw').onclick = () => { setDir(cur, Z ? 'en' : 'zh'); show(cur); }; }
   }
@@ -319,7 +323,7 @@ ${left.map(u => `@@${u.id}@@ ${enc(u.runs)}`).join('\n\n')}`;
     try {
       tick('讀取檔案', .05);
       const buf = await blob.arrayBuffer();
-      if (/\.json$/i.test(name) && new TextDecoder().decode(buf.slice(0, 20)).startsWith('{"docReaderBackup"')) { await restore(new TextDecoder().decode(buf)); return 1; }
+      if (new TextDecoder().decode(buf.slice(0, 20)).startsWith('{"docReaderBackup"')) { tick('匯入文件和譯文', .3); await restore(new TextDecoder().decode(buf), quiet); return 1; }
       let id; try { id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join(''); } catch { id = name + buf.byteLength; }
       if (await store('meta', 'get', id)) { if (quiet) return 1; await openDoc(id); if (cur?.id === id) { stat('文件庫裡已經有這份，直接開啟上次的結果'); return 1; } }
       tick('轉換內容', .4);
@@ -436,7 +440,8 @@ ${left.map(u => `@@${u.id}@@ ${enc(u.runs)}`).join('\n\n')}`;
     const nm = cur.base.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) + (k ? (lang === 'both' ? '-中英對照' : '-' + names()[lang]) : '');
     try {
       stat('產生檔案中', .1);
-      if (f === 'orig') await deliver(cur.name, cur.blob);
+      if (f === 'pack') { await save(); await deliver(cur.base.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) + '-對照檔.json', await pack([await store('meta', 'get', cur.id)])); }
+      else if (f === 'orig') await deliver(cur.name, cur.blob);
       else if (f === 'pdf') await deliver(nm + '.pdf', await toPdf(d, lang, (m, x) => stat(m, x)));
       else if (f === 'docx') await deliver(nm + '.docx', await toDocx(d, lang));
       else if (f === 'html') { drawToc(); await deliver(nm + '.html', toHtml(d, lang, $('doc'))); }
