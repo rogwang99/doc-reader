@@ -1,7 +1,7 @@
 /* 離線快取：核心檔案安裝時就存，字型與轉檔元件在背景補齊 */
-const V = 'reader-0.14.0-010aad18', L = 'reader-lib-1';      // 改程式換 V；換字型或元件才需要換 L
-const CORE = ['./', 'index.html', 'version.js', 'pair.js', 'md.js', 'app.js', 'convert.js', 'formats.js', 'export.js', 'manifest.webmanifest', 'icon-192.png'];
-const MORE = ['pdf.worker.js', 'cmaps.json', 'noto-tc-r.1.bin', 'noto-tc-r.2.bin', 'noto-tc-b.1.bin', 'noto-tc-b.2.bin', 'mammoth.browser.min.js', 'pdf.min.js', 'pdfmake.min.js', 'index.umd.js', 'jszip.min.js', 'xlsx.full.min.js', 'icon-512.png'];
+const V = 'reader-0.15.0-73b17dae', L = 'reader-lib-1';      // 改程式換 V；換字型或元件才需要換 L
+const CORE = ['./', 'index.html', 'version.js', 'pair.js', 'md.js', 'word.js', 'app.js', 'convert.js', 'formats.js', 'export.js', 'manifest.webmanifest', 'icon-192.png'];
+const MORE = ['pdf.worker.js', 'cmaps.json', 'dict.1.bin', 'dict.2.bin', 'noto-tc-r.1.bin', 'noto-tc-r.2.bin', 'noto-tc-b.1.bin', 'noto-tc-b.2.bin', 'mammoth.browser.min.js', 'pdf.min.js', 'pdfmake.min.js', 'index.umd.js', 'jszip.min.js', 'xlsx.full.min.js', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('reader-') && k !== V && k !== L).map(k => caches.delete(k)))).then(() => self.clients.claim()));

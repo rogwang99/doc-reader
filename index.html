@@ -256,6 +256,17 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
   <div class="tool" id="mdtool"><button data-i="undo" aria-label="復原" title="復原">↶</button><button data-i="redo" aria-label="重做" title="重做">↷</button><button data-w="**" aria-label="粗體" title="粗體" style="font-weight:800">B</button><button data-w="*" aria-label="斜體" title="斜體" style="font-style:italic">I</button><button data-i="u" aria-label="底線" title="底線" style="text-decoration:underline">U</button><button data-w="~~" aria-label="刪除線" title="刪除線" style="text-decoration:line-through">S</button><button data-p="## ">標題</button><button data-p="- ">清單</button><button data-p="1. ">編號</button><button data-p="> ">引用</button><button data-i="link">連結</button><button data-i="hr">分隔線</button><button data-i="table">表格</button><button data-i="img" title="也可以直接貼上或拖進來">圖片</button></div>
   <span id="mds" role="status"></span><button id="mdcancel">放棄修改</button><button id="mddone" class="go">完成</button></div>
 <div id="mdcw" aria-hidden="true" hidden><div id="mdc"></div></div><textarea id="mdt" aria-label="Markdown 全文" spellcheck="false" hidden></textarea><div id="mdm" aria-hidden="true"></div>
+<style>
+#doc{touch-action:manipulation}
+#wd{position:fixed;z-index:6;right:20px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100vw - 40px));max-height:min(62vh,620px);display:flex;flex-direction:column;background:var(--bg);border:2px solid var(--teal);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.22)}#wd[hidden]{display:none}
+#wd header{display:flex;align-items:baseline;gap:4px 10px;padding:8px 8px 4px 16px}#ww{font-size:22px;color:var(--teal);overflow-wrap:anywhere}#wp{flex:1;color:var(--soft);font-size:15px}
+#wx{flex:none;align-self:flex-start;width:44px;height:44px;border:0;background:none;color:var(--teal);font-size:24px;cursor:pointer}
+#wb{flex:1;overflow:auto;padding:0 16px 14px;font-size:16px;line-height:1.55;overscroll-behavior:contain;touch-action:manipulation}#wb p{margin:0 0 6px}#wb h4{margin:12px 0 4px;font-size:14px;color:var(--soft)}#wb ol{margin:0;padding-left:22px}#wb li{margin-bottom:8px}#wb .ex{color:var(--soft);font-style:italic;margin:2px 0 6px}#wb .ex b{color:var(--ink)}#wb .fr{color:var(--soft)}#wb .zh{padding:10px 12px 4px;margin:4px 0 8px;border-radius:10px;background:var(--tint);font-size:17px}#wb a{color:var(--teal)}#wb .lnk{padding-left:0}
+#wz{margin:0 16px 12px;min-height:46px;border:2px solid var(--teal);border-radius:10px;background:none;color:var(--teal);font:inherit;font-weight:700;cursor:pointer}#wz[aria-pressed=true]{background:var(--tint)}#wz[hidden]{display:none}
+@media(max-width:640px){#wd{right:8px;left:8px;width:auto;max-height:52vh;bottom:calc(74px + env(safe-area-inset-bottom,0px))}}
+@media print{#wd{display:none}}[data-edit] #wd,[data-md] #wd{display:none}
+</style>
+<section id="wd" role="dialog" aria-label="單字解釋" hidden><header><b id="ww" lang="en"></b><span id="wp"></span><button id="wx" aria-label="關閉單字解釋">×</button></header><div id="wb"></div><button id="wz" hidden>顯示中文解釋</button></section>
 <section id="ed" aria-label="編輯段落" hidden><header><h2 id="edt">編輯段落</h2>
   <select id="edk" aria-label="段落類型"><option value="title">文件標題</option><option value="h2">標題一</option><option value="h3">標題二</option><option value="h4">標題三</option><option value="p">內文</option><option value="li">清單</option><option value="q">引文</option></select></header>
   <div id="edf"></div><p class="note" id="edh"></p>
@@ -286,6 +297,7 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
 <script src="version.js"></script>
 <script src="pair.js"></script>
 <script src="md.js"></script>
+<script src="word.js"></script>
 <script src="convert.js"></script>
 <script src="formats.js"></script>
 <script src="export.js"></script>
