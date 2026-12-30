@@ -13,12 +13,13 @@ const sepRow = r => '|' + r.map(c => c.al === 'center' ? ' :---: |' : c.al === '
 const plainTable = b => !b.rows.some(r => r.some(c => c.cs > 1 || c.rs > 1 || c.blocks.some(x => !x.runs || x.t === 'li')));
 // refs 收集無法用文字表示的東西（圖片、合併儲存格的表格），在 Markdown 裡用代號代替
 function mdBlock(b, tr, refs) {
-  const R = u => tr && u.tr ? u.tr : u.runs, safe = s => s.replace(/^(\s*)<(?=(p|div|center|h[1-6])\b)/i, '$1\\<').replace(/^(\s*)([-+#>|]|\d+(?=[.)]))/, (m, a, c) => /\d/.test(c) ? m : a + '\\' + c).replace(/^(\s*\d+)([.)])(?=\s)/, '$1\\$2');
+  const R = u => tr && u.tr ? u.tr : u.runs, safe = s => s.replace(/^(\s*)(?=[_=][\s_=]*$)/, '$1\\').replace(/^(\s*)<(?=(p|div|center|h[1-6])\b)/i, '$1\\<').replace(/^(\s*)([-+#>|]|\d+(?=[.)]))/, (m, a, c) => /\d/.test(c) ? m : a + '\\' + c).replace(/^(\s*\d+)([.)])(?=\s)/, '$1\\$2');
   const ref = (k, x) => { let i = refs[k].findIndex(y => y === x || (x.src && y.src === x.src)); if (i < 0) i = refs[k].push(x) - 1; return i + 1; };
   if (b.t === 'h' && b.al) { const n = b.title ? 1 : Math.min(6, b.l || 2); return `<h${n} align="${b.al}">${mdRuns(R(b).map(r => ({ ...r, b: 0 })))}</h${n}>`; }
   if (b.t === 'h') return '#'.repeat(b.title ? 1 : Math.min(6, b.l || 2)) + ' ' + mdRuns(R(b).map(r => ({ ...r, b: 0 })));
   if (b.t === 'li') return '  '.repeat(Math.min(4, b.d || 0)) + (/^\d+[.)]$/.test(b.mk) ? b.mk : '-') + ' ' + mdRuns(R(b));
   if (b.t === 'q') return '> ' + mdRuns(R(b));
+  if (b.t === 'hr') return '---';
   if (b.t === 'code') return '```\n' + b.s + '\n```';
   if (b.t === 'img') { const n = ref('img', b); const w = pct(b); return wrapAl(b, `![圖片 ${n}](#圖${n}${w < 100 ? ` =${w}%` : ''})`); }
   if (b.t === 'page') return `<!-- ${b.slide ? '投影片' : '第'} ${b.n}${b.slide ? '' : ' 頁'} -->`;
@@ -76,4 +77,15 @@ function fixAlign(bs) {
   let n = 0; for (const b of bs) { if (b.t !== 'p' || b.al) continue; const m = /^\s*<(p|div|center|h[1-6])\b([^<>]*)>[^]*<\/\1>\s*$/i.exec(plain(b.runs)), al = m && alignOf(m[1], m[2]); if (!al) continue;
     const cut = rs => tidy(rs.map((r, i) => ({ ...r, s: (i ? r.s : r.s.replace(/^\s*<[^<>]*>/, '')).replace(i === rs.length - 1 ? /<\/\w+>\s*$/ : /$^/, '') }))); b.runs = cut(b.runs); if (b.tr) b.tr = cut(b.tr); if (al !== 'left') b.al = al; if (/^h/i.test(m[1])) { b.t = 'h'; b.l = +m[1][1]; } n++; }
   return n;
+}
+
+/* 逐段編輯的文字框裡輸入的 Markdown。只看這次新打的符號，原文本來就有的（例如「1. 」開頭）不動 */
+const MDB = /^[ \t]*(#{1,6}[ \t]+(?=\S)|>[ \t]?(?=\S)|[-*+][ \t]+(?=\S)|\d+[.)][ \t]+(?=\S)|(?:-{3,}|\*{3,}|_{3,})[ \t]*$|\|.*\|[ \t]*$|```|<(?:p|div|center|h[1-6])\b[^<>]*>)/gm;
+const MDI = /\*\*[^*\s](?:[^*]*[^*\s])?\*\*|(?<![*\w])\*[^*\s](?:[^*\n]*[^*\s])?\*(?![*\w])|~~[^~\s][^~]*~~|<(u|sup|sub)>[^<]*<\/\1>|`[^`\n]+`|\[[^\[\]\n]+\]\((?:https?:|mailto:)[^)\s]+\)/g;
+function typedMd(runs, old, cell) {      // cell：儲存格裡只處理粗體等文字格式
+  const s = plain(runs), was = plain(old), marks = (x, re) => (x.match(re) || []).map(m => m.trim()), left = marks(was, MDB); let block = marks(s, MDB).some(m => { const i = left.indexOf(m); if (i < 0) return true; left.splice(i, 1); return false; }); const inl = marks(s, MDI).length > marks(was, MDI).length;
+  if (cell) block = false; if (!block && !inl) return null;
+  if (!block) return [{ inline: 1, runs: tidy((runs || []).flatMap(r => mdInline(r.s).map(x => ({ ...r, ...x })))) }];
+  const raw = (runs || []).map(r => { const t = r.s.trim(), w = (a, z = a) => r.s.replace(t, () => a + t + z); return !t || t.includes('\n') || /^[#>|\-+*_`]+$/.test(t) ? r.s : r.b ? w('**') : r.i ? w('*') : r.u ? w('<u>', '</u>') : r.x ? w('~~') : r.sup ? w('<sup>', '</sup>') : r.sub ? w('<sub>', '</sub>') : r.href ? w('[', `](${r.href})`) : r.s; }).join('');
+  let code = 0; const bs = userMd(raw.split('\n').map(l => { if (/^```/.test(l)) { code = !code; return l; } return code ? l : /^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l) ? `\n${l.trim()}\n` : /\|\s*$/.test(l) ? l : l + '  '; }).join('\n')); return bs.length ? bs : null;
 }

@@ -58,7 +58,7 @@ function squeeze(c) {
 }
 
 /* ---------- HTML（mammoth 的輸出）→ 模型。只取文字與屬性，不把原始標記放進頁面 ---------- */
-const BLOCK = /^(P|H[1-6]|UL|OL|LI|TABLE|DIV|BLOCKQUOTE|PRE|FIGURE|DL|DT|DD|SECTION)$/;
+const BLOCK = /^(P|H[1-6]|UL|OL|LI|TABLE|DIV|BLOCKQUOTE|PRE|HR|FIGURE|DL|DT|DD|SECTION)$/;
 async function fromHtml(html) {
   const dom = new DOMParser().parseFromString(html, 'text/html');
   let lostImg = 0;
@@ -133,6 +133,7 @@ async function fromHtml(html) {
         if (rows.length > 1 && !rows[0].some(c => c.th) && rows[0].every(c => c.blocks.every(b => b.runs && b.runs.every(r => r.b)))) rows[0].forEach(c => c.th = 1);
         if (rows.length) out.push({ t: 'table', rows });
       } else if (T === 'BLOCKQUOTE') { const b = []; await walk(n, b, 0); b.forEach(x => { if (x.t === 'p') x.t = 'q'; }); out.push(...b); }
+      else if (T === 'HR') out.push({ t: 'hr' });
       else if (T === 'PRE') out.push({ t: 'code', s: n.textContent });
       else await walk(n, out, d);
     }
@@ -211,11 +212,12 @@ function boxed(x, parse) {
   const bs = x.tag[0] === 'h' ? [{ t: 'h', l: +x.tag[1], runs: mdInline(x.inner.replace(/\n/g, ' ')).map(r => ({ ...r, b: 0 })) }].filter(b => plain(b.runs)) : parse(x.inner);
   if (x.al === 'center' || x.al === 'right') for (const b of bs) if (!b.al && /^(p|h|img)$/.test(b.t)) b.al = x.al; return bs;
 }
+const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;      // ---、***、___ 分隔線
 function readMd(text, asIs) {      // asIs：使用者自己寫的內容，不推測標題
   const L = text.replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n'), out = [];
   for (let i = 0; i < L.length; i++) {
     const s = L[i]; let m;
-    if (!s.trim() || /^\s*([-*_])(\s*\1){2,}\s*$/.test(s)) continue;
+    if (!s.trim()) continue; if (RULE.test(s)) { out.push({ t: 'hr' }); continue; }
     if (/^```/.test(s)) { const b = []; while (++i < L.length && !/^```/.test(L[i])) b.push(L[i]); out.push({ t: 'code', s: b.join('\n') }); continue; }
     if ((m = /^(#{1,6})\s+(.*)/.exec(s))) { const r = mdInline(m[2]).map(x => ({ ...x, b: 0 })); if (plain(r)) out.push({ t: 'h', l: m[1].length, runs: r }); continue; }
     const bx = mdBox0(L, i); if (bx) { i = bx.next; out.push(...boxed(bx, t => readMd(t, 1).blocks)); continue; }
@@ -234,8 +236,10 @@ function readMd(text, asIs) {      // asIs：使用者自己寫的內容，不�
     if ((m = /^(\s*)([-*+]|\d+[.)])\s+(.*)/.exec(s))) { const hh = /^(#{1,6})\s+(.*)/.exec(m[3]); if (hh) { L[i--] = hh[0]; continue; } const r = mdInline(m[3]); if (r.length) out.push({ t: 'li', d: Math.min(4, Math.floor(m[1].length / 2)), mk: /\d/.test(m[2]) ? m[2] : '•', runs: r }); continue; }
     if ((m = /^>\s?(.*)/.exec(s))) { const r = mdInline(m[1]); if (r.length) out.push({ t: 'q', runs: r }); continue; }
     const b = [s];
-    while (i + 1 < L.length && L[i + 1].trim() && !/^(\s*([-*+]|\d+[.)])\s|#{1,6}\s|\s*\||>|```|\s*<(p|div|center|h[1-6])\b)/i.test(L[i + 1])) b.push(L[++i]);
+    while (i + 1 < L.length && L[i + 1].trim() && !RULE.test(L[i + 1]) && !/^(=+|--+)\s*$/.test(L[i + 1]) && !/^(\s*([-*+]|\d+[.)])\s|#{1,6}\s|\s*\||>|```|\s*<(p|div|center|h[1-6])\b)/i.test(L[i + 1])) b.push(L[++i]);
     const r = mdInline(b.reduce((a, x) => a + (/ {2}$/.test(a) ? '\n' : CJK.test(a.slice(-1)) ? '' : ' ') + x.trimStart()));
+    const ul = /^(=+|--+)\s*$/.exec(L[i + 1] || '');      // 文字下一行緊接 === 或 ---：標準 Markdown 的標題寫法
+    if (ul && plain(r).trim()) { i++; out.push({ t: 'h', l: ul[1][0] === '=' ? 1 : 2, runs: r.map(x => ({ ...x, b: 0 })) }); continue; }
     if (plain(r).trim()) out.push({ t: 'p', runs: r });
   }
   if (!asIs) promote(out);

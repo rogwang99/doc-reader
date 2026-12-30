@@ -42,6 +42,7 @@ async function toPdf(doc, lang, tick) {
       else if (b.t === 'p') out.push(bi(b, lang, { margin: [0, 0, 0, cell ? 2 : 8], cell, ...(b.al ? { alignment: b.al } : {}), ...(b.k === 'sub' ? { color: col.soft } : {}) }, f - 1.2));
       else if (b.t === 'q') out.push(bi(b, lang, { margin: [18, 0, 0, 8] }, f - 1.2));
       else if (b.t === 'li') out.push({ columns: [{ width: 18, text: b.mk, color: col.teal }, { width: '*', ...bi(b, lang, { cell }, f - 1.2) }], margin: [cell ? 0 : b.d * 14, 0, 0, 4] });
+      else if (b.t === 'hr') out.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: w, y2: 0, lineWidth: 1, lineColor: '#b9b19d' }], margin: [0, 8, 0, 14] });
       else if (b.t === 'code') out.push({ text: b.s, fontSize: 8.5, preserveLeadingSpaces: true, margin: [8, 0, 0, 8] });
       else if (b.t === 'img') { const k = Math.min(w / b.w, 640 / b.h, .75); out.push({ image: b.src, width: b.w * k, margin: [0, 4, 0, 8], alignment: b.al || (cell ? 'left' : 'center') }); }
       else if (b.t === 'table') {
@@ -85,6 +86,7 @@ async function toDocx(doc, lang) {
         (two ? cells : out).push(new D.Paragraph(p));
       });
       if (two) { const no = { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, half = Math.floor(w / 2); out.push(new D.Table({ width: { size: w, type: D.WidthType.DXA }, columnWidths: [half, half], borders: { top: no, bottom: no, left: no, right: no, insideHorizontal: no, insideVertical: no }, rows: [new D.TableRow({ children: cells.map(c => new D.TableCell({ width: { size: half, type: D.WidthType.DXA }, margins: { left: 100, right: 100 }, children: [c] })) })] })); } }
+      else if (b.t === 'hr') out.push(new D.Paragraph({ children: [], border: { bottom: { style: D.BorderStyle.SINGLE, size: 8, space: 1, color: 'B9B19D' } }, spacing: { after: 240 } }));
       else if (b.t === 'code') out.push(new D.Paragraph({ children: b.s.split('\n').map((s, i) => new D.TextRun({ text: s, break: i ? 1 : undefined, font: 'Consolas', size: 18 })) }));
       else if (b.t === 'img') { const k = Math.min(w / 15 / b.w, 820 / b.h, 1); out.push(new D.Paragraph({ alignment: b.al || (cell ? undefined : D.AlignmentType.CENTER), children: [new D.ImageRun({ data: Uint8Array.from(atob(b.src.split(',')[1]), c => c.charCodeAt(0)), transformation: { width: Math.round(b.w * k), height: Math.round(b.h * k) } })] })); }
       else if (b.t === 'table') {
@@ -111,6 +113,7 @@ function toMd(doc, lang) {
     if (b.t === 'h') return '#'.repeat(b.title ? 1 : Math.min(6, Math.max(2, b.l))) + ' ' + layers(b, lang).map(([r]) => plain(r).replace(/\n/g, ' ')).join(' / ');
     if (b.t === 'li') return one(b, '  '.repeat(b.d) + (b.mk === '•' ? '- ' : b.mk + ' '));
     if (b.t === 'q') return one(b).split('\n').map(s => '> ' + s).join('\n');
+    if (b.t === 'hr') return '---';
     if (b.t === 'code') return '```\n' + b.s + '\n```';
     if (b.t === 'img') return '（圖片）';
     if (b.t === 'table') { const n = gridW(b.rows), one1 = b.rows[0].length === n, row = r => '| ' + r.flatMap(c => [c.blocks.map(x => x.runs ? layers(x, lang).map(([q]) => inl(q)).join('<br>') : x.t === 'img' ? '（圖片）' : '').join('<br>').replace(/ *\n/g, '<br>'), ...Array(c.cs - 1).fill('')]).join(' | ') + ' |'; return [row(b.rows[0]), one1 ? sepRow(b.rows[0]) : '|' + ' --- |'.repeat(n), ...b.rows.slice(1).map(row)].join('\n'); }

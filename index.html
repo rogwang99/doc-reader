@@ -60,6 +60,7 @@ button,input{font:inherit;color:inherit}
 #doc blockquote p:last-child{margin:0}
 #doc pre{background:var(--card);border:1px solid var(--hair);border-radius:8px;padding:12px;overflow-x:auto;font-size:.85em;line-height:1.5}
 #doc figure{margin:1.4em 0}
+#doc blockquote:has(+blockquote){margin-bottom:0;padding-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0}#doc blockquote+blockquote{margin-top:0;border-top-left-radius:0;border-top-right-radius:0}.rule{padding:.7em 0;margin:.8em 0}.rule::before{content:"";display:block;border-top:2px solid var(--line)}
 #doc img{max-width:100%;height:auto;background:#fff;border-radius:4px}
 #doc td img{margin:.3em 0}
 .scroll{overflow-x:auto;margin:1.2em 0 1.6em}
@@ -247,7 +248,7 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:focus-visible){ou
 </style>
 <div id="mdh" role="toolbar" aria-label="Markdown 編輯" hidden><div id="mdv"><button data-m="edit">編輯</button><button data-m="both" id="vboth">並排</button><button data-m="view">預覽</button></div>
   <select id="mdl" aria-label="編輯哪一種語言"><option value="src">原文</option><option value="tr">譯文</option></select>
-  <div class="tool" id="mdtool"><button data-i="undo" aria-label="復原" title="復原">↶</button><button data-i="redo" aria-label="重做" title="重做">↷</button><button data-w="**" aria-label="粗體" title="粗體" style="font-weight:800">B</button><button data-w="*" aria-label="斜體" title="斜體" style="font-style:italic">I</button><button data-i="u" aria-label="底線" title="底線" style="text-decoration:underline">U</button><button data-w="~~" aria-label="刪除線" title="刪除線" style="text-decoration:line-through">S</button><button data-p="## ">標題</button><button data-p="- ">清單</button><button data-p="1. ">編號</button><button data-p="> ">引用</button><button data-i="link">連結</button><button data-i="table">表格</button><button data-i="img" title="也可以直接貼上或拖進來">圖片</button></div>
+  <div class="tool" id="mdtool"><button data-i="undo" aria-label="復原" title="復原">↶</button><button data-i="redo" aria-label="重做" title="重做">↷</button><button data-w="**" aria-label="粗體" title="粗體" style="font-weight:800">B</button><button data-w="*" aria-label="斜體" title="斜體" style="font-style:italic">I</button><button data-i="u" aria-label="底線" title="底線" style="text-decoration:underline">U</button><button data-w="~~" aria-label="刪除線" title="刪除線" style="text-decoration:line-through">S</button><button data-p="## ">標題</button><button data-p="- ">清單</button><button data-p="1. ">編號</button><button data-p="> ">引用</button><button data-i="link">連結</button><button data-i="hr">分隔線</button><button data-i="table">表格</button><button data-i="img" title="也可以直接貼上或拖進來">圖片</button></div>
   <span id="mds" role="status"></span><button id="mdcancel">放棄修改</button><button id="mddone" class="go">完成</button></div>
 <div id="mdcw" aria-hidden="true" hidden><div id="mdc"></div></div><textarea id="mdt" aria-label="Markdown 全文" spellcheck="false" hidden></textarea><div id="mdm" aria-hidden="true"></div>
 <section id="ed" aria-label="編輯段落" hidden><header><h2 id="edt">編輯段落</h2>

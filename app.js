@@ -246,6 +246,7 @@
       else if (b.t === 'p') { const p = reg(el('p', b.k || ''), b); if (b.al) p.style.textAlign = b.al; out.append(p); }
       else if (b.t === 'q') { const q = el('blockquote'); q.append(reg(el('p'), b)); out.append(q); }
       else if (b.t === 'li') { if (!list) { list = el('div', 'list'); list.setAttribute('role', 'list'); out.append(list); } const l = el('div', 'li'); l.setAttribute('role', 'listitem'); l.style.setProperty('--d', b.d); l.append(el('span', 'mk', b.mk), reg(el('div'), b)); list.append(l); }
+      else if (b.t === 'hr') { const e = el('div', 'rule'); e.setAttribute('role', 'separator'); owner.set(e, { u: b }); out.append(e); }
       else if (b.t === 'code') { const e = el('pre', '', b.s); owner.set(e, { u: b }); out.append(e); }
       else if (b.t === 'img') { let f = figs.get(b); if (f && !cell) { if (f.firstChild.getAttribute('src') !== b.src) f.firstChild.src = b.src; f.style.textAlign = b.al || ''; f.firstChild.width = b.w; f.firstChild.height = b.h; out.append(f); continue; } f = el('figure'); if (!cell) figs.set(b, f); const i = el('img'); i.src = b.src; i.width = b.w; i.height = b.h; i.alt = '文件中的圖片'; i.loading = 'lazy'; f.append(i); if (b.al) f.style.textAlign = b.al; owner.set(f, { u: b }); out.append(f); }
       else if (b.t === 'page' && b.slide) out.append(el('div', 'pg', `投影片 ${b.n}`));
@@ -547,7 +548,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     delete B.dataset.edit; $('edbar').hidden = true; $('bedit').textContent = '編輯'; $('bedit').classList.remove('on'); $('bedit').setAttribute('aria-pressed', false);
   }
   const closeEd = () => { clearTimeout(liveT); ed = null; $('ed').hidden = true; $('edbar').hidden = !B.dataset.edit; $('doc').querySelectorAll('.sel').forEach(e => e.classList.remove('sel')); };
-  const elOf = u => { for (const e of $('doc').querySelectorAll('p,h1,h2,h3,h4,h5,.li>div,figure,pre')) if (owner.get(e)?.u === u) return e; return null; };
+  const elOf = u => { for (const e of $('doc').querySelectorAll('p,h1,h2,h3,h4,h5,.li>div,figure,pre,.rule')) if (owner.get(e)?.u === u) return e; return null; };
   const keys = matchMedia('(any-hover:hover) and (any-pointer:fine)').matches;      // 有滑鼠的裝置才提示鍵盤操作
   let sess = {};                       // 這次開啟面板後的第一個復原點，按「取消」就回到這裡
   function snap() { undo.push([cloneBlocks(cur.blocks), cur.edited, cur.rev]); if (undo.length > 60) undo.shift(); $('edundo').disabled = false; sess.first ||= undo[undo.length - 1]; }
@@ -566,9 +567,9 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
       spans(bare(k === 'src' ? u.runs : u.tr), d); d.onpaste = e => { e.preventDefault(); const im = [...e.clipboardData.files].filter(isImg); if (im.length) return insertImg(im); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
       d.onfocus = () => o.last = k; d.oninput = live; w.append(b, d); f.append(w); o.f[k] = d;
     } else if (u.t === 'code') { const t = el('textarea', 'fld'); t.value = u.s; t.setAttribute('aria-label', '內容'); f.append(t); o.f.code = t; }
-    $('edt').textContent = o.cell ? '編輯儲存格' : txt ? '編輯段落' : u.t === 'img' ? '圖片' : u.t === 'table' ? '表格' : '編輯內容';
+    $('edt').textContent = o.cell ? '編輯儲存格' : txt ? '編輯段落' : u.t === 'img' ? '圖片' : u.t === 'table' ? '表格' : u.t === 'hr' ? '分隔線' : '編輯內容';
     $('edk').hidden = !txt || !!o.cell; if (txt) $('edk').value = TYPE(u);
-    $('edh').textContent = txt ? '選取文字按 Ctrl 或 ⌘ 加 B 可設粗體，也可以直接貼上圖片。清空譯文就會變回未翻譯，可以重翻。點別段會自動儲存。' + (keys ? o.cell ? '還沒點進文字框時按 Del，會清空這一格並移到下一格。' : '還沒點進文字框時按 Del，會刪除整段。' : '') : u.t === 'img' ? '調整會立刻顯示在文章裡。按「取消」會回到開啟這個面板之前的樣子。' + (keys ? '按 Del 可刪除圖片。' : '') : u.t === 'table' ? '目前選取的是整個表格。' + (keys ? '按 Del 會刪除整個表格。' : '') + '要改內容，請直接點儲存格。' : '';
+    $('edh').textContent = txt ? (o.cell ? '可以用 **粗體**、*斜體* 等 Markdown 符號，也可以貼上圖片。' : '可以用 Markdown：# 標題、**粗體**、> 引用、- 清單、--- 分隔線，儲存後就會套用，也可以貼上圖片。') + '清空譯文會變回未翻譯。點別段會自動儲存。' + (keys ? o.cell ? '還沒點進文字框時按 Del，會清空這一格並移到下一格。' : '還沒點進文字框時按 Del，會刪除整段。' : '') : u.t === 'img' ? '調整會立刻顯示在文章裡。按「取消」會回到開啟這個面板之前的樣子。' + (keys ? '按 Del 可刪除圖片。' : '') : u.t === 'table' ? '目前選取的是整個表格。' + (keys ? '按 Del 會刪除整個表格。' : '') + '要改內容，請直接點儲存格。' : '';
     $('edsave').textContent = '儲存'; $('ednext').hidden = !txt && u.t !== 'code';
     ops(o); $('ed').hidden = false; $('edbar').hidden = true;
     const e = o.cell ? [...$('doc').querySelectorAll('td,th')].find(x => owner.get(x)?.cell === o.cell) : u.t === 'table' ? [...$('doc').querySelectorAll('table')].find(x => owner.get(x.querySelector('td,th'))?.table === u) : elOf(u);
@@ -612,7 +613,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
   const real = b => b && b.t !== 'page';
   const before = (bs, i) => { while (--i >= 0) if (real(bs[i])) return bs[i]; return null; }, after = (bs, i) => { while (++i < bs.length) if (real(bs[i])) return bs[i]; return null; };
   // 打字時，文章裡那一段同步更新；按取消就畫回原樣
-  let liveT; const live = () => { clearTimeout(liveT); liveT = setTimeout(() => { if (!ed?.f?.src) return; const e = nodes.get(ed.u.id), tr = domRuns(ed.f.tr), runs = domRuns(ed.f.src); if (e?.isConnected) fill(e, { ...ed.u, runs: runs.length ? runs : tr, tr: runs.length && tr.length ? tr : null }); }, 80); };
+  let liveT; const live = () => { clearTimeout(liveT); liveT = setTimeout(() => { if (!ed?.f?.src) return; const e = nodes.get(ed.u.id), md = (r, o) => { const m = typedMd(r, o, ed.cell); return m?.length === 1 && m[0].runs ? m[0].runs : r; }, tr = md(domRuns(ed.f.tr), ed.u.tr), runs = md(domRuns(ed.f.src), ed.u.runs); if (e?.isConnected) fill(e, { ...ed.u, runs: runs.length ? runs : tr, tr: runs.length && tr.length ? tr : null }); }, 80); };
   const same = (a, b) => JSON.stringify(bare(a)) === JSON.stringify(bare(b));
   // 把面板內容寫回區塊；有變動才留復原點。structural 表示後面還要改結構，先不重畫
   function commit(structural) {
@@ -620,12 +621,23 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     const { u, f, cell } = ed; let hit = false; const pre = () => { if (!hit && !structural) snap(); hit = true; };
     if (u.t === 'code') { if (f.code.value !== u.s) { pre(); u.s = f.code.value; } }
     else if (textual(u)) {
-      const src = domRuns(f.src), tr = domRuns(f.tr), t = $('edk').value;
+      let src = domRuns(f.src), tr = domRuns(f.tr), kind = null; const t = $('edk').value, extra = [];
+      // 這次輸入的 Markdown 符號：粗體等直接套用；標題、清單、分隔線等把這一段換成對應的內容
+      const m1 = typedMd(src, u.runs, cell), m2 = typedMd(tr, u.tr, cell), one = m => m?.length === 1 && textual(m[0]);
+      if (one(m1)) { src = m1[0].runs; if (!m1[0].inline && !cell) kind = m1[0]; } else if (m1 && !cell && !structural) { kind = m1[0]; extra.push(...m1.slice(1)); if (textual(kind)) src = kind.runs; }
+      if (one(m2)) { tr = m2[0].runs; if (!m2[0].inline && !cell && !kind) kind = m2[0]; }
+      if (kind && !textual(kind)) {
+        pre(); for (const k of Object.keys(u)) delete u[k]; Object.assign(u, kind);
+      } else if (kind) {
+        pre(); const top = u.title || (kind.t === 'h' && kind.l === 1 && !cur.blocks.some(b => b.title)); retype(u, kind.t); for (const k of ['l', 'd', 'mk', 'al']) if (kind[k] != null) u[k] = kind[k]; if (kind.t === 'h') { if (top && kind.l === 1) u.title = 1; else u.l = Math.max(2, u.l); }
+      }
+      if (extra.length) { const [bs, i] = locate(u); let id = nextId(); for (const x of units([u, ...extra])) if (!x.id) { x.id = id++; x.en = needs(x); } bs.splice(i + 1, 0, ...extra); } else if (kind && !textual(kind)) { let id = nextId(); for (const x of units([u])) { x.id = id++; x.en = needs(x); } }
+      if (!textual(u)) { if (hit && !structural) changed(u); return hit; }
       const c1 = !same(src, u.runs), c2 = !same(tr, u.tr || []);
       if (c1) { pre(); const n = x => cutRuns(x).pop()?.q; if (u.tr && n(src) !== n(u.runs)) u.tr = bare(u.tr); u.runs = src; }
       if (c2) { pre(); if (tr.length) u.tr = tr; else delete u.tr; }
       if (c1 || c2) u.en = u.tr ? 1 : needs(u); ed.stale = c1 && !c2 && !!u.tr;
-      if (!cell && t !== TYPE(u)) { pre(); retype(u, t); }
+      if (!cell && !kind && t !== TYPE(u)) { pre(); retype(u, t); }
       const none = !u.runs.length && !u.tr;
       if (cell) { if (ed.fresh && !none) { pre(); cell.blocks.push(u); ed.fresh = 0; } else if (none && cell.blocks.includes(u)) { pre(); cell.blocks.splice(cell.blocks.indexOf(u), 1); } }
       else if (none && !structural) { const p = locate(u); if (p) { pre(); p[0].splice(p[1], 1); } }
@@ -751,7 +763,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     const t = $('mdt'), m = $('mdm'), s = t.value, cs = getComputedStyle(t); let at = 0; mx.pos = cur.blocks.map(b => { const k = mdBlock(b, mx.tr, mx.refs).slice(0, 28), i = k ? s.indexOf(k, at) : -1; if (i >= 0) at = i + 1; return i >= 0 ? i : at; });
     m.style.font = cs.font; m.style.lineHeight = cs.lineHeight; m.style.padding = cs.padding; m.style.width = t.clientWidth + 'px'; const f = document.createDocumentFragment(), marks = []; let p = 0;
     for (const i of mx.pos) { const q = Math.max(p, i); f.append(s.slice(p, q)); const x = el('span'); f.append(x); marks.push(x); p = q; } f.append(s.slice(p)); m.replaceChildren(f); mx.ys = marks.map(x => x.offsetTop); m.replaceChildren();
-    const E = new Map(); for (const e of $('doc').querySelectorAll('p,h1,h2,h3,h4,h5,.li>div,figure,pre,td,th')) { const o = owner.get(e), b = o?.table || o?.u; if (b && !E.has(b)) E.set(b, e); } mx.els = cur.blocks.map(b => E.get(b) || null);
+    const E = new Map(); for (const e of $('doc').querySelectorAll('p,h1,h2,h3,h4,h5,.li>div,figure,pre,.rule,td,th')) { const o = owner.get(e), b = o?.table || o?.u; if (b && !E.has(b)) E.set(b, e); } mx.els = cur.blocks.map(b => E.get(b) || null);
   }
   let lead = 'text';
   const pairs = () => { const o = []; mx.els.forEach((e, i) => { if (e?.isConnected) o.push([mx.ys[i], e.getBoundingClientRect().top + scrollY]); }); return o; };
@@ -773,6 +785,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     else if (i === 'u') { type(`<u>${x || '文字'}</u>`); if (!x) t.setSelectionRange(a + 3, a + 5); }
     else if (i === 'link') { type(`[${x || '文字'}](https://)`); const e1 = t.selectionEnd - 1; t.setSelectionRange(e1, e1); }
     else if (i === 'undo' || i === 'redo') { t.focus({ preventScroll: true }); document.execCommand(i); }
+    else if (i === 'hr') type('\n\n---\n\n');
     else if (i === 'table') type('\n\n' + MD + '\n\n'); else if (i === 'img') pickMd();
   };
   const pickMd = () => { onImg = mdImgs; $('edimg').value = ''; $('edimg').click(); };
@@ -782,7 +795,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     if (/\t/.test(s) && /\n/.test(s.trim())) { e.preventDefault(); type('\n\n' + mdDoc(userMd(s), 0, mx.refs) + '\n'); }
   };
   $('mdt').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && /^[bi]$/i.test(e.key)) { e.preventDefault(); $('mdtool').querySelector(`[data-w="${e.key.toLowerCase() === 'b' ? '**' : '*'}"]`).click(); } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); applyMx(); } };
-  $('mdl').onchange = () => { const v = $('mdl').value === 'tr' ? 1 : 0; applyMx(); if ($('mdt').value !== mx.done && mx.done != null && mx.tr) { $('mdl').value = 'tr'; return; } mx.base = cur.blocks; mx.tr = v; for (const b of $('mdtool').querySelectorAll('[data-p],[data-i=table],[data-i=img]')) b.disabled = !!v; $('mdt').value = mdDoc(cur.blocks, v, mx.refs); mx.done = $('mdt').value; if (v && B.dataset.lang === 'src') setView('tb'); measure(); follow(); };
+  $('mdl').onchange = () => { const v = $('mdl').value === 'tr' ? 1 : 0; applyMx(); if ($('mdt').value !== mx.done && mx.done != null && mx.tr) { $('mdl').value = 'tr'; return; } mx.base = cur.blocks; mx.tr = v; for (const b of $('mdtool').querySelectorAll('[data-p],[data-i=table],[data-i=img],[data-i=hr]')) b.disabled = !!v; $('mdt').value = mdDoc(cur.blocks, v, mx.refs); mx.done = $('mdt').value; if (v && B.dataset.lang === 'src') setView('tb'); measure(); follow(); };
   function endMd() { if (!mx) return; applyMx(); clearTimeout(mxS); const c = cur.blocks !== mx.start; mx = null; delete B.dataset.md; $('mdh').hidden = $('mdt').hidden = $('mdcw').hidden = true; if (c) save(cur); }
   $('mddone').onclick = () => { const i = nodes.size && [...nodes].find(([, e]) => e.getBoundingClientRect().bottom > 80)?.[0]; endMd(); show(cur, 1); nodes.get(i)?.scrollIntoView(); stat('已儲存'); };
   $('mdcancel').onclick = () => { if (cur.blocks === mx.start && $('mdt').value === mdDoc(mx.start, mx.tr, mx.refs)) return $('mddone').click(); if ($('mdcancel').dataset.sure) { clearTimeout(mxT); clearTimeout(mxS); cur.blocks = mx.start; [cur.edited, cur.rev] = mx.was; $('mdt').value = mx.done = mdDoc(mx.start, mx.tr = 0, mx.refs); mx.done = $('mdt').value; delete $('mdcancel').dataset.sure; $('mdcancel').textContent = '放棄修改'; const s = mx.start; mx = null; delete B.dataset.md; $('mdh').hidden = $('mdt').hidden = $('mdcw').hidden = true; cur.blocks = s; save(cur); show(cur, 1); return stat('已還原成編輯前的內容'); } $('mdcancel').dataset.sure = 1; $('mdcancel').textContent = '確定放棄？'; setTimeout(() => { delete $('mdcancel').dataset.sure; $('mdcancel').textContent = '放棄修改'; }, 4000); };
