@@ -128,8 +128,8 @@ button,a,input,select,label,summary,#bar,#bar *,#lm,#mdh{touch-action:manipulati
 .all{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 #selbar input,.it input{width:22px;height:22px;accent-color:var(--teal);flex:none;margin:0}
 label.it{cursor:pointer;gap:12px;padding:12px 8px;min-height:60px}label.it span{overflow-wrap:anywhere}label.it:has(:checked){background:var(--tint)}
-.star{background:none;border:0;width:44px;min-height:48px;font-size:22px;color:var(--teal);cursor:pointer;flex:none}
-.it .lnk{flex:none}
+#pinbox{margin-top:16px;padding:12px 14px 4px;border:2px solid var(--teal);border-radius:12px;background:var(--card)}#pinbox h3,#resth{margin:0;font-size:17px;color:var(--teal)}#resth{margin-top:22px}#pinbox .items{margin-top:8px}#pinbox .it:last-child{border-bottom:0}
+.it .lnk{flex:none;white-space:nowrap}
 .cats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .cats button{min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:22px;background:none;cursor:pointer}
 .cats [aria-pressed=true]{border-color:var(--teal);background:var(--tint);color:var(--teal);font-weight:700}
@@ -155,12 +155,15 @@ label.it{cursor:pointer;gap:12px;padding:12px 8px;min-height:60px}label.it span{
     <div class="hd"><h2>我的文件</h2><button class="btn" id="lrest">匯入對照檔</button></div>
     <p class="note" id="lempty">這台裝置還沒有文件。用上面的「選擇檔案」開新文件，或按「匯入對照檔」開啟從其他裝置匯出的檔案，譯文會一起帶過來。</p>
     <div id="lfull" hidden>
-    <div class="row"><input id="lq" type="search" aria-label="搜尋文件" placeholder="搜尋標題、檔名或分類"><select id="lsort" aria-label="排序"><option value="time">最近開啟</option><option value="added">最近加入</option><option value="title">標題</option></select></div>
+    <div class="row"><input id="lq" type="search" aria-label="搜尋文件" placeholder="搜尋標題、檔名或分類"><select id="lsort" aria-label="排序"><option value="added">匯入順序：新到舊</option><option value="old">匯入順序：舊到新</option><option value="time">最近開啟</option><option value="title">標題</option></select></div>
     <div id="cats" class="cats" hidden></div>
     <div id="selbar" hidden><label class="all"><input type="checkbox" id="sall">全選</label><b id="scount" role="status"></b>
       <select id="sfmt" aria-label="匯出格式"><option value="pack">對照檔（可再匯入）</option><option value="pdf">PDF，上下對照</option><option value="pdf-lr">PDF，左右對照</option><option value="docx">Word，上下對照</option><option value="docx-lr">Word，左右對照</option></select>
       <button class="btn go" id="sgo">匯出</button><button class="lnk" id="scancel">取消</button></div>
+    <div id="pinbox" hidden><h3>置頂</h3><div class="items" id="plist"></div></div>
+    <h3 id="resth" hidden>其他文件</h3>
     <div class="items" id="rlist"></div>
+    <p class="note" id="pinhint" hidden>常看的文件可以按「置頂」，會固定放在最上面的置頂區。</p>
     <p class="note" id="lnone" hidden>沒有符合的文件。</p>
     <p class="note" id="lsum"></p>
     <button class="lnk" id="lsel">勾選匯出</button><button class="lnk" id="lback">匯出全部</button>

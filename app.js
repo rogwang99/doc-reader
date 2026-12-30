@@ -54,31 +54,33 @@
   const mb = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
   async function recents() { metas = (await store('meta', 'getAll')) || []; drawLib(); }
   function drawLib() {
-    $('lfull').hidden = !metas.length; $('lempty').hidden = !!metas.length; if (!metas.length) return $('rlist').replaceChildren();
+    $('lfull').hidden = !metas.length; $('lempty').hidden = !!metas.length; if (!metas.length) return $('rlist').replaceChildren(), $('plist').replaceChildren();
     const cats = [...new Set(metas.map(m => m.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant')); if (catNow && !cats.includes(catNow)) catNow = '';
     $('cats').hidden = !cats.length;
     $('cats').replaceChildren(...['', ...cats].map(c => { const b = el('button', '', c || '全部'); b.setAttribute('aria-pressed', c === catNow); b.onclick = () => { catNow = c; drawLib(); }; return b; }));
     $('catl').replaceChildren(...cats.map(c => { const o = el('option'); o.value = c; return o; }));
     const q = $('lq').value.trim().toLowerCase(), by = $('lsort').value;
     const list = metas.filter(m => (!catNow || m.cat === catNow) && (!q || [m.title, m.name, m.kind, m.cat].join(' ').toLowerCase().includes(q)))
-      .sort((a, b) => (b.star || 0) - (a.star || 0) || (by === 'title' ? a.title.localeCompare(b.title, 'zh-Hant') : b[by] - a[by]));
-    shown = list; $('selbar').hidden = !sel; $('lsel').hidden = !!sel;
+      .sort((a, b) => by === 'title' ? a.title.localeCompare(b.title, 'zh-Hant') : by === 'old' ? a.added - b.added : b[by] - a[by]), pins = list.filter(m => m.star), rest = list.filter(m => !m.star);
+    shown = [...pins, ...rest]; $('selbar').hidden = !sel; $('lsel').hidden = !!sel;
     if (sel) { for (const id of sel) if (!metas.some(m => m.id === id)) sel.delete(id); selCount(); }
-    $('rlist').replaceChildren(...list.map(m => {
+    const row = m => {
       if (sel) {
         const l = el('label', 'it'), c = el('input'), t = el('span', '', m.title); c.type = 'checkbox'; c.checked = sel.has(m.id);
         c.onchange = () => { c.checked ? sel.add(m.id) : sel.delete(m.id); selCount(); };
         t.append(el('small', '', [m.kind, m.cat, m.k ? (m.k >= m.n ? '已翻譯' : `已譯 ${m.k} / ${m.n} 段`) : '未翻譯', mb(m.size)].filter(Boolean).join('　'))); l.append(c, t); return l;
       }
-      const it = el('div', 'it'), b = el('button', 'open', m.title), s = el('button', 'star', m.star ? '★' : '☆'), e = el('button', 'lnk', '管理');
+      const it = el('div', 'it'), b = el('button', 'open', m.title), s = el('button', 'lnk', m.star ? '取消置頂' : '置頂'), e = el('button', 'lnk', '管理');
       const st = [m.scan ? '尚未辨識文字' : m.k ? (m.k >= m.n ? '已翻譯' : `已譯 ${m.k} / ${m.n} 段`) : '', m.edited ? '已編輯' : ''].filter(Boolean).join('　');
-      b.append(el('small', '', [m.kind, m.cat, st, mb(m.size), new Date(m.time).toLocaleDateString('zh-TW')].filter(Boolean).join('　')));
+      b.append(el('small', '', [m.kind, m.cat, st, mb(m.size), `${new Date(m.added).toLocaleDateString('zh-TW')} 匯入`].filter(Boolean).join('　')));
       b.onclick = () => openDoc(m.id);
-      s.setAttribute('aria-label', (m.star ? '取消置頂 ' : '置頂 ') + m.title); s.setAttribute('aria-pressed', !!m.star);
+      s.setAttribute('aria-label', (m.star ? '取消置頂 ' : '置頂 ') + m.title);
       s.onclick = async () => { m.star = m.star ? 0 : 1; await store('meta', 'put', m); drawLib(); };
       e.setAttribute('aria-label', '管理 ' + m.title); e.onclick = () => manage(m);
-      it.append(s, b, e); return it;
-    }));
+      it.append(b, s, e); return it;
+    };
+    $('plist').replaceChildren(...pins.map(row)); $('rlist').replaceChildren(...rest.map(row));
+    $('pinbox').hidden = !pins.length; $('resth').hidden = !pins.length || !rest.length; $('pinhint').hidden = metas.length < 2 || metas.some(m => m.star) || !!sel;
     $('lnone').hidden = !!list.length;
     $('lsum').textContent = `共 ${metas.length} 份，原始檔合計 ${mb(metas.reduce((a, m) => a + m.size, 0))}。文件、譯文和辨識結果都存在這個瀏覽器，點開不必重新處理。換裝置或清除瀏覽資料前，請先匯出全部。`;
   }
@@ -456,7 +458,7 @@ ${left.map(u => `@@${u.id}@@ ${encS(u.runs)}`).join('\n\n')}`;
     stat(bad.length ? `已加入 ${fs.length - bad.length} 份，無法讀取：${bad.join('、')}` : `已加入 ${fs.length} 份文件`, null, '知道了', () => stat(''));
   }
   $('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; loadMany(f); };
-  $('lq').oninput = drawLib; $('lsort').onchange = drawLib; $('lback').onclick = backup; $('lrest').onclick = () => $('file').click();
+  $('lq').oninput = drawLib; $('lsort').value = ls.get('sort') || 'added'; $('lsort').onchange = () => { ls.set('sort', $('lsort').value); drawLib(); }; $('lback').onclick = backup; $('lrest').onclick = () => $('file').click();
   let drag = 0;
   addEventListener('dragenter', e => { e.preventDefault(); drag++; $('drop').classList.add('over'); });
   addEventListener('dragleave', () => { if (--drag <= 0) { drag = 0; $('drop').classList.remove('over'); } });
