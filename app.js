@@ -128,7 +128,7 @@
       await store('meta', 'put', { ...m, title: t, cat: $('mc').value.trim() }); $('dman').close(); recents();
     };
     $('mdel').onclick = async () => {
-      const d = await store('docs', 'get', m.id); await store('docs', 'delete', m.id); await store('meta', 'delete', m.id); $('dman').close(); recents();
+      const d = await store('docs', 'get', m.id); await store('docs', 'delete', m.id); await store('meta', 'delete', m.id); ls.set('view:' + m.id, ''); $('dman').close(); recents();
       stat(`已刪除「${m.title.slice(0, 24)}」`, null, '復原', async () => { if (d) { await store('docs', 'put', d); await store('meta', 'put', m); } stat(''); recents(); });
       statT = setTimeout(() => stat(''), 9000);
     };
@@ -236,7 +236,7 @@
     build(rest, doc);
     $('home').hidden = true; $('view').hidden = $('bar').hidden = false;
     $('warn').hidden = !d.warn; $('warn').textContent = d.warn || '';
-    setView(); askBar();
+    view = saved(d.id) || srcView(); setView(); askBar();
     const at = +ls.get('pos:' + d.id); scrollTo(0, 0);
     if (at) requestAnimationFrame(() => nodes.get(at)?.scrollIntoView());
   }
@@ -244,9 +244,10 @@
   /* 檢視方式：tb 上下對照、lr 左右對照、cn 只看中文、en 只看英文 */
   const VIEW = { tb: '上下', lr: '左右', cn: '中文', en: '英文' };
   const langOf = v => v === 'tb' || v === 'lr' ? 'both' : (v === 'cn') === (cur.dir === 'zh') ? 'src' : 'zh';
-  let view = VIEW[ls.get('view')] ? ls.get('view') : 'tb';
+  // 每份文件記住自己最後的設定；沒設定過就顯示來源語言
+  let view = 'tb'; const srcView = () => cur.dir === 'zh' ? 'cn' : 'en', saved = id => { const v = ls.get('view:' + id); return VIEW[v] ? v : null; };
   function setView(v) {
-    if (v) { view = v; ls.set('view', v); }
+    if (v) { view = v; ls.set('view:' + cur.id, v); if (v === 'tb' || v === 'lr') ls.set('lay', v); }
     const k = count(cur.blocks)[1]; unmark();
     B.dataset.lang = k ? langOf(view) : 'both'; B.dataset.lay = view; $('blang').hidden = !k; $('blang').textContent = VIEW[view];
     $('blang').setAttribute('aria-label', '語言與排列，目前：' + $('lm').querySelector(`[data-v=${view}]`).textContent);
@@ -294,7 +295,7 @@
     if (run || !(sample || local?.[cur.dir])) return;
     const d = cur, me = run = { ac: new AbortController() };
     const tl = sample ? null : self.Translator.create({ ...PAIRS[cur.dir], signal: me.ac.signal, monitor: m => m.addEventListener('downloadprogress', e => run === me && stat(`下載語言包 ${Math.round(e.loaded * 100)}%`, e.loaded)) });
-    askBar();
+    askBar(); if (view === srcView()) setView(ls.get('lay') === 'lr' ? 'lr' : 'tb');      // 按了翻譯就切到對照，才看得到譯文
     const todo = [...units(d.blocks)].filter(u => u.en && !u.tr), total = count(d.blocks)[0];
     const batches = []; let b = [], len = 0;
     for (const u of todo) { const n = plain(u.runs).length; if (b.length && (len + n > (d.dir === 'zh' ? 1500 : 3200) || b.length >= 30)) { batches.push(b); b = []; len = 0; } b.push(u); len += n; }
