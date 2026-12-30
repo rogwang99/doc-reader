@@ -137,7 +137,7 @@
   const b64 = b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1] || ''); f.onerror = no; f.readAsDataURL(b); });
   async function pack(list) {        // 文件＋譯文＋原始檔，打包成一個檔案，可在其他裝置匯入
       const parts = ['{"docReaderBackup":1,"items":['];
-      for (let i = 0; i < list.length; i++) { stat(`匯出 ${i + 1} / ${list.length}`, (i + 1) / list.length); const d = await store('docs', 'get', list[i].id); if (!d) continue; const { blob, ...rest } = d; parts.push(new Blob([(parts.length > 1 ? ',' : '') + JSON.stringify({ meta: list[i], doc: rest, file: blob ? await b64(blob) : '' })])); }
+      for (let i = 0; i < list.length; i++) { stat(`匯出 ${i + 1} / ${list.length}`, (i + 1) / list.length); const d = await store('docs', 'get', list[i].id); if (!d) continue; const { blob, ...rest } = d; parts.push(new Blob([(parts.length > 1 ? ',' : '') + JSON.stringify({ meta: { ...list[i], view: saved(list[i].id), pos: +ls.get('pos:' + list[i].id) || 0 }, doc: rest, file: blob ? await b64(blob) : '' })])); }
       parts.push(']}'); return new Blob(parts);
   }
   async function backup() {
@@ -150,12 +150,17 @@
     let o; try { o = JSON.parse(text); } catch { throw new Error('備份檔不完整，無法匯入'); }
     let n = 0, skip = 0; const ids = [];
     for (const x of o.items || []) {
-      ids.push(x.meta.id); const old = await store('meta', 'get', x.meta.id); if (old && old.k >= x.meta.k) { skip++; continue; }      // 保留譯得較多的那份
+      const { view: v, pos, ...m } = x.meta, old = await store('meta', 'get', m.id); ids.push(m.id);
+      if (VIEW[v]) ls.set('view:' + m.id, v); if (pos) ls.set('pos:' + m.id, pos);      // 語言排列、讀到哪裡
+      if (old && old.k >= m.k) {      // 已有同一份且譯文不比較少：保留內容，資料以匯入的為準；匯入檔沒分類時保留原分類
+        if (m.title !== old.title) { const d = await store('docs', 'get', m.id); if (d) { d.title = m.title; d.base = x.doc.base; await store('docs', 'put', d); } }
+        await store('meta', 'put', { ...old, title: m.title, cat: m.cat || old.cat, star: m.star || 0, added: m.added, time: m.time }); skip++; continue;
+      }
       const s = atob(x.file || ''), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-      if (await store('docs', 'put', { ...x.doc, blob: new Blob([u]) }) && await store('meta', 'put', x.meta)) n++; else throw new Error(`儲存空間不足，已匯入 ${n} 份`);
+      if (await store('docs', 'put', { ...x.doc, blob: new Blob([u]) }) && await store('meta', 'put', { ...old, ...m, cat: m.cat || old?.cat })) n++; else throw new Error(`儲存空間不足，已匯入 ${n} 份`);
     }
     await recents(); if (ids.length === 1 && !quiet) await openDoc(ids[0]);
-    stat(`已匯入 ${n} 份文件${skip ? `，${skip} 份原本就有` : ''}`);
+    stat(`已匯入 ${n} 份文件${skip ? `，${skip} 份原本就有，已更新標題、分類等資料` : ''}`);
   }
 
   /* ---------- 哪些段落要翻譯 ---------- */
