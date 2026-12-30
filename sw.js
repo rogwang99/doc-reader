@@ -1,12 +1,13 @@
 /* 離線快取：核心檔案安裝時就存，字型與轉檔元件在背景補齊 */
-const V = 'reader-02f5276d', L = 'reader-lib-1';      // 改程式換 V；換字型或元件才需要換 L
+const V = 'reader-8f3c5d65', L = 'reader-lib-1';      // 改程式換 V；換字型或元件才需要換 L
 const CORE = ['./', 'index.html', 'app.js', 'convert.js', 'formats.js', 'export.js', 'manifest.webmanifest', 'icon-192.png'];
 const MORE = ['pdf.worker.js', 'cmaps.json', 'noto-tc-r.1.bin', 'noto-tc-r.2.bin', 'noto-tc-b.1.bin', 'noto-tc-b.2.bin', 'mammoth.browser.min.js', 'pdf.min.js', 'pdfmake.min.js', 'index.umd.js', 'jszip.min.js', 'xlsx.full.min.js', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('reader-') && k !== V && k !== L).map(k => caches.delete(k)))).then(() => self.clients.claim())
-    .then(() => caches.open(L)).then(c => Promise.all(MORE.map(async u => { if (!await c.match(u)) await c.add(u).catch(() => { }); }))));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('reader-') && k !== V && k !== L).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+// 頁面載入後才在背景補齊大型元件，不擋住開啟
+self.addEventListener('message', e => { if (e.data === 'fill') e.waitUntil(caches.open(L).then(c => Promise.all(MORE.map(async u => { if (!await c.match(u)) await c.add(u).catch(() => { }); })))); });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method === 'POST' && u.pathname.endsWith('/share')) {        // 從手機「分享」選單收到檔案

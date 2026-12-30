@@ -1,7 +1,7 @@
 {
   const $ = i => document.getElementById(i), R = document.documentElement, B = document.body;
   const el = (t, c, s) => { const e = document.createElement(t); if (c) e.className = c; if (s != null) e.textContent = s; return e; };
-  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const ls = { get: k => { try { return localStorage.getItem('doc-reader:' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('doc-reader:' + k, v); } catch { } } };
   const VER = 1, cap = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
   let cur = null, sample = null, busy = 0, run = null;
   let local = null;                  // 沒有 Claude 時改用瀏覽器內建翻譯（Chrome/Edge 桌面版）
@@ -450,6 +450,7 @@ ${left.map(u => `@@${u.id}@@ ${enc(u.runs)}`).join('\n\n')}`;
     gnote('在 Google 文件選「檔案 → 下載 → Word (.docx)」，再把檔案拖進來。');
     if ('serviceWorker' in navigator) {
       const had = navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js');
+      navigator.serviceWorker.ready.then(g => g.active.postMessage('fill'));
       if (had) navigator.serviceWorker.addEventListener('controllerchange', () => stat('閱讀器有新版本', null, '立即更新', () => { if (run) save(cur); location.reload(); }));
     }
     let ev; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; $('inst').hidden = false; });

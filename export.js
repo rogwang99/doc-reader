@@ -116,7 +116,7 @@ function toHtml(doc, lang, main) {
   if (lang === 'src') m.querySelectorAll('.tr').forEach(e => e.remove());
   const both = lang === 'both' && doc.done;
   const js = `(()=>{const R=document.documentElement,B=document.body,$=i=>document.getElementById(i);let fs=18;const L=['both','zh','src'],N=${JSON.stringify(doc.dir === 'zh' ? { both: '對照', zh: '英文', src: '中文' } : { both: '對照', zh: '中文', src: '英文' })};
-const g=k=>{try{return localStorage.getItem(k)}catch(e){}},s=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const g=k=>{try{return localStorage.getItem('doc-reader:'+k)}catch(e){}},s=(k,v)=>{try{localStorage.setItem('doc-reader:'+k,v)}catch(e){}};
 const z=v=>{fs=Math.min(30,Math.max(14,v));R.style.setProperty('--fs',fs+'px');s('fs',fs)};z(+g('fs')||18);if(g('th'))R.dataset.theme=g('th');
 $('m').onclick=()=>z(fs-2);$('p').onclick=()=>z(fs+2);$('n').onclick=()=>{const d=getComputedStyle(R).colorScheme.includes('dark');R.dataset.theme=d?'light':'dark';s('th',R.dataset.theme)};
 $('t').onclick=()=>{const d=document.querySelector('.toc');if(d){d.open=true;d.scrollIntoView({behavior:'smooth'})}else scrollTo(0,0)};
